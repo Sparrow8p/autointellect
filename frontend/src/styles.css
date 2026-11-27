@@ -182,13 +182,15 @@
   .scenario-save, .scenario-new { @apply inline-flex min-h-14 w-[280px] max-w-full items-center justify-center gap-2.5 rounded-lg border px-6 py-3 text-center text-[15px] leading-[18px] font-semibold transition-colors; }
   .scenario-save { @apply border-forest bg-forest text-white hover:bg-forest-hover disabled:cursor-not-allowed disabled:opacity-50; }
   .scenario-new { @apply border-line bg-white hover:border-forest/40 hover:bg-sage; }
-  .history-content { @apply mt-6 grid gap-6; }
+  .history-content { @apply mt-6 grid grid-cols-1 gap-6; }
   .history-toolbar { @apply flex min-h-14 items-center justify-between gap-5; }
   .history-tools { @apply flex items-start gap-4; }
   .history-search { @apply relative w-[390px] min-w-0; }
   .history-search > svg { @apply pointer-events-none absolute top-[18px] left-4 text-muted; }
   .history-search input { @apply block h-14 w-full rounded-lg border border-line bg-white pr-4 pl-12 text-sm leading-[17px] placeholder:text-muted focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/10; }
   .history-new { @apply inline-flex min-h-14 w-[210px] shrink-0 items-center justify-center gap-2.5 rounded-lg border border-forest bg-forest px-6 py-3 text-[15px] leading-[18px] font-semibold text-white transition-colors hover:bg-forest-hover; }
+  .history-empty-state { @apply flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-4 py-8 text-center sm:min-h-[440px]; }
+  .history-empty-icon { @apply grid size-[100px] shrink-0 place-items-center rounded-full bg-canvas text-[#98a39a]; }
   .history-table-wrap { @apply overflow-hidden rounded-xl bg-white; outline: 1px solid var(--color-line); outline-offset: -1px; }
   .history-table { @apply w-full table-fixed border-collapse text-left; }
   .history-col-date { width: 13.515625%; }

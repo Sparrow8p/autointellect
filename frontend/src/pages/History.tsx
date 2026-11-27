@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Search, Trash2, X } from 'lucide-react'
+import { ClipboardList, Plus, Search, Trash2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import type { HistoryItem } from '../lib/api'
@@ -82,6 +82,7 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
     setRequest((previous) => ({ offset: nextOffset.current, attempt: previous.attempt + 1 }))
   }
 
+  const isEmpty = loaded && !loading && !loadError && items.length === 0
   const query = search.trim().toLocaleLowerCase('ru-RU')
   const visibleItems = items
     .map((item) => ({ ...item, ...itemDetails(item) }))
@@ -109,52 +110,62 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
           </div>
         </div>
 
-        <div className="history-table-wrap">
-          <table className="history-table" aria-busy={loading}>
-            <caption className="sr-only">Сохранённые расчёты автомобилей</caption>
-            <colgroup><col className="history-col-date" /><col className="history-col-car" /><col className="history-col-result" /><col className="history-col-actions" /></colgroup>
-            <thead><tr><th scope="col">ДАТА</th><th scope="col">АВТОМОБИЛЬ И ПРОБЛЕМА</th><th scope="col">ИТОГ И РЕКОМЕНДАЦИЯ</th><th scope="col">ДЕЙСТВИЯ</th></tr></thead>
-            <tbody>
-              {visibleItems.map((item) => (
-                <tr key={item.id} className="history-row">
-                  <td data-label="Дата">
-                    <p className="history-long-date">{item.date}</p>
-                    <p className="history-compact-date">{item.compactDate}</p>
-                    <p className="history-time">{item.time}</p>
-                  </td>
-                  <td data-label="Автомобиль и проблема">
-                    <p className="history-car">{item.carLabel}</p>
-                    <p className="history-problem">{item.problem_text?.trim() || 'Описание не указано'}</p>
-                  </td>
-                  <td data-label="Итог и рекомендация">
-                    <p className="history-result">{item.recommendation || 'Рекомендация не указана'}</p>
-                    <p className="history-result-detail">Ремонт: {repairRange(item)}</p>
-                    <p className="history-recommendation text-muted">После ремонта: {moneyFormatter.format(item.price_after_repair)} ₽</p>
-                  </td>
-                  <td data-label="Действия">
-                    <div className="history-row-actions">
-                      <button type="button" onClick={() => setSelected(item)} aria-label={'Открыть расчёт: ' + item.carLabel + ', ' + item.date} className="history-open">Открыть</button>
-                      <button type="button" disabled aria-label="Удалить расчёт" className="history-delete disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"><Trash2 size={19} strokeWidth={1} aria-hidden="true" /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {visibleItems.length === 0 && <tr><td colSpan={4} className="history-empty">
-                {loading && !loaded ? 'Загружаем сохранённые расчёты…'
-                  : loadError && !loaded ? 'Не удалось загрузить историю расчётов.'
-                    : items.length === 0 ? 'Сохранённых расчётов пока нет.'
+        {isEmpty ? (
+          <section aria-labelledby="history-empty-title" className="history-empty-state">
+            <span className="history-empty-icon" aria-hidden="true">
+              <ClipboardList size={64} strokeWidth={1} absoluteStrokeWidth />
+            </span>
+            <h2 id="history-empty-title" className="text-[25px] leading-[30px] font-semibold">Здесь пока нет сохранённых расчётов</h2>
+            <p className="text-[15px] leading-[22px] text-muted">Сделайте первый расчёт, чтобы сравнить сценарии ремонта и продажи</p>
+            <Link to="/home" onClick={onStartNew} className="repair-action repair-action-primary w-[300px] max-w-full">Рассчитать стоимость</Link>
+          </section>
+        ) : (
+          <div className="history-table-wrap">
+            <table className="history-table" aria-busy={loading}>
+              <caption className="sr-only">Сохранённые расчёты автомобилей</caption>
+              <colgroup><col className="history-col-date" /><col className="history-col-car" /><col className="history-col-result" /><col className="history-col-actions" /></colgroup>
+              <thead><tr><th scope="col">ДАТА</th><th scope="col">АВТОМОБИЛЬ И ПРОБЛЕМА</th><th scope="col">ИТОГ И РЕКОМЕНДАЦИЯ</th><th scope="col">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody>
+                {visibleItems.map((item) => (
+                  <tr key={item.id} className="history-row">
+                    <td data-label="Дата">
+                      <p className="history-long-date">{item.date}</p>
+                      <p className="history-compact-date">{item.compactDate}</p>
+                      <p className="history-time">{item.time}</p>
+                    </td>
+                    <td data-label="Автомобиль и проблема">
+                      <p className="history-car">{item.carLabel}</p>
+                      <p className="history-problem">{item.problem_text?.trim() || 'Описание не указано'}</p>
+                    </td>
+                    <td data-label="Итог и рекомендация">
+                      <p className="history-result">{item.recommendation || 'Рекомендация не указана'}</p>
+                      <p className="history-result-detail">Ремонт: {repairRange(item)}</p>
+                      <p className="history-recommendation text-muted">После ремонта: {moneyFormatter.format(item.price_after_repair)} ₽</p>
+                    </td>
+                    <td data-label="Действия">
+                      <div className="history-row-actions">
+                        <button type="button" onClick={() => setSelected(item)} aria-label={'Открыть расчёт: ' + item.carLabel + ', ' + item.date} className="history-open">Открыть</button>
+                        <button type="button" disabled aria-label="Удалить расчёт" className="history-delete disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"><Trash2 size={19} strokeWidth={1} aria-hidden="true" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {visibleItems.length === 0 && <tr><td colSpan={4} className="history-empty">
+                  {loading && !loaded ? 'Загружаем сохранённые расчёты…'
+                    : loadError && !loaded ? 'Не удалось загрузить историю расчётов.'
                       : 'Среди загруженных расчётов ничего не найдено.'}
-              </td></tr>}
-            </tbody>
-          </table>
-        </div>
+                </td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {loadError && <div role="alert" className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-white p-4 text-sm leading-5">
           <p className="flex-1 text-error">{loadError}</p>
           <button type="button" onClick={loadNextPage} disabled={loading} className="history-open disabled:opacity-50">Повторить загрузку</button>
         </div>}
 
-        {loaded && <p role="status" className="text-[13px] leading-4 text-muted">Показано {visibleItems.length} из {items.length} загруженных · Оценки актуальны на дату расчёта</p>}
+        {items.length > 0 && <p role="status" className="text-[13px] leading-4 text-muted">Показано {visibleItems.length} из {items.length} загруженных · Оценки актуальны на дату расчёта</p>}
         {hasMore && !loadError && <div className="flex flex-wrap items-center gap-4">
           <button type="button" onClick={loadNextPage} disabled={loading} className="repair-action repair-action-secondary disabled:cursor-wait disabled:opacity-50">{loading ? 'Загружаем…' : 'Загрузить ещё'}</button>
           {query && <p className="text-xs leading-5 text-muted">Поиск выполняется среди загруженных расчётов.</p>}
