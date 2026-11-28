@@ -78,3 +78,19 @@ export type HistoryItem = {
   price_after_repair: number
   recommendation: string
 }
+
+export type ServiceRecordInput = {
+  car_id: number
+  service_date: string
+  mileage: number | null
+  sto_name: string | null
+  note: string | null
+  works: { name: string; price: number }[]
+}
+
+export type ServiceRecord = ServiceRecordInput & {
+  id: number
+  total: number
+  has_receipt: boolean
+  created_at: string
+}

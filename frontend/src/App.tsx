@@ -8,6 +8,7 @@ import { RepairEstimate } from './pages/RepairEstimate'
 import { CarValuation } from './pages/CarValuation'
 import { Scenarios } from './pages/Scenarios'
 import { History } from './pages/History'
+import { ServiceRecords } from './pages/ServiceRecords'
 import { Login } from './pages/Login'
 import { NotFound } from './pages/Placeholder'
 import { loadSavedCarProfile, saveCarProfile } from './lib/carProfileStorage'
@@ -79,6 +80,7 @@ export function App() {
           <Route path="/valuation" element={car && estimate ? <CarValuation car={car} problem={problem} estimate={estimate} priceAsIs={priceAsIs} onPriceChange={(value) => { setPriceAsIs(value); setComparison(null) }} onCalculated={setComparison} /> : <Navigate to="/car" replace />} />
           <Route path="/scenarios" element={car && comparison ? <Scenarios car={car} problem={problem} result={comparison} onStartNew={startNew} /> : <Navigate to="/valuation" replace />} />
           <Route path="/history" element={<History onStartNew={startNew} />} />
+          <Route path="/service-records" element={<ServiceRecords preferredCarId={car?.id} />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

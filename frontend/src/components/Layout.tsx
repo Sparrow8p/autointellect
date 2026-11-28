@@ -9,22 +9,24 @@ import type { ApiUser } from '../lib/api'
 export function Layout({ user, onLogout }: { user: ApiUser | null; onLogout: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const isServiceLog = pathname === '/service-records'
   const aboutDialog = useRef<HTMLDialogElement>(null)
 
   return (
     <div className="min-h-dvh">
       <a href="#main-content" className="skip-link">Перейти к содержимому</a>
       <header className="app-header">
-        <div className="app-shell app-topbar">
+        <div className={isServiceLog ? 'app-shell app-topbar' : 'app-shell app-topbar app-topbar-expanded'}>
           <Brand />
           <nav aria-label="Основная навигация" className="app-navigation">
             <NavLink to="/home" className={({ isActive }) => isActive || ['/car', '/repair', '/valuation', '/scenarios'].includes(pathname) ? 'app-tab app-tab-active' : 'app-tab'}>Главная</NavLink>
-            <NavLink to="/history" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>История расчётов</NavLink>
+            {!isServiceLog && <NavLink to="/history" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>История расчётов</NavLink>}
+            <NavLink to="/service-records" className={({ isActive }) => isActive ? 'app-tab app-tab-service-log app-tab-active' : 'app-tab app-tab-service-log'}>Журнал обслуживания</NavLink>
             <button type="button" onClick={() => aboutDialog.current?.showModal()} className="app-tab">О сервисе</button>
           </nav>
 
           <div className="app-header-actions">
-            {pathname !== '/car' && <BackButton />}
+            {pathname !== '/car' && !isServiceLog && <BackButton />}
             <div className="relative" onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false) }}>
               <button
                 type="button"

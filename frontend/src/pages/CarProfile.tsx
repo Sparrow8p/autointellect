@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CarFront, Check, ChevronDown, Gauge, MapPin } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, errorMessage } from '../lib/api'
 import type { ApiCar, EstimateResult, ReferenceItem } from '../lib/api'
 import { saveCarProfile } from '../lib/carProfileStorage'
@@ -47,6 +47,8 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
   onCalculated: (car: ApiCar, estimate: EstimateResult) => void
 }) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const fromServiceRecords = searchParams.get('from') === 'service-records'
   const [errors, setErrors] = useState<FieldErrors>({})
   const [requestError, setRequestError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -64,6 +66,8 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
   const problemText = problem.trim()
   const validProblem = problemText.length >= 2 && problemText.length <= 2000
   const busy = submitting || catalogLoading || modelsLoading || Boolean(catalogError) || Boolean(modelsError)
+  const saveLabel = fromServiceRecords ? 'Сохранить автомобиль' : 'Сохранить и продолжить'
+  const submittingLabel = fromServiceRecords ? 'Сохраняем…' : 'Рассчитываем…'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -120,7 +124,7 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
       document.getElementById('car-' + firstError)?.focus()
       return
     }
-    if (!validProblem) return
+    if (!fromServiceRecords && !validProblem) return
 
     setRequestError('')
     const normalized = { ...draft, mileage: draft.mileage.replace(/\s/g, ''), region: draft.region.trim() }
@@ -145,11 +149,17 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
         if (controller.signal.aborted) return
         createdCar.current = { key, car: serverCar }
       }
+      const savedDraft = { ...normalized, mileage: formatMileage(normalized.mileage) }
+      if (fromServiceRecords) {
+        onDraftChange(savedDraft)
+        void navigate('/service-records', { replace: true })
+        return
+      }
       const estimate = await api<EstimateResult>('/calculations/estimate', {
         method: 'POST', body: { car_id: serverCar.id, problem_text: problemText }, signal: controller.signal,
       })
       if (controller.signal.aborted) return
-      onDraftChange({ ...normalized, mileage: formatMileage(normalized.mileage) })
+      onDraftChange(savedDraft)
       onCalculated(serverCar, estimate)
       void navigate('/repair')
     } catch (error) {
@@ -166,13 +176,17 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
   return (
     <>
       <section aria-labelledby="car-title">
-        <p className="text-[13px] leading-4 text-muted"><Link to="/home" className="rounded hover:text-forest">Главная</Link> / Профиль авто</p>
-        <h1 id="car-title" tabIndex={-1} className="home-title">Данные об автомобиле</h1>
+        <p className="text-[13px] leading-4 text-muted">
+          <Link to="/home" className="rounded hover:text-forest">Главная</Link>
+          {fromServiceRecords && <> / <Link to="/service-records" className="rounded hover:text-forest">Журнал обслуживания</Link></>}
+          {' / Профиль авто'}
+        </p>
+        <h1 id="car-title" tabIndex={-1} className="home-title">{fromServiceRecords ? 'Добавить автомобиль' : 'Данные об автомобиле'}</h1>
       </section>
 
       <div className="car-content">
         <form onSubmit={handleSubmit} noValidate className="car-form" aria-busy={submitting}>
-          <div role="progressbar" aria-label="Прогресс оценки" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} aria-valuetext="Данные автомобиля: второй этап оценки" className="car-progress"><span /></div>
+          {!fromServiceRecords && <div role="progressbar" aria-label="Прогресс оценки" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} aria-valuetext="Данные автомобиля: второй этап оценки" className="car-progress"><span /></div>}
           {catalogLoading && <p role="status" className="text-sm text-muted">Загружаем марки и регионы…</p>}
           {catalogError && <div role="alert" className="car-submit-error">{catalogError} <button type="button" disabled={submitting} onClick={() => setCatalogAttempt((attempt) => attempt + 1)} className="rounded underline">Повторить загрузку</button></div>}
 
@@ -242,23 +256,25 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
             </label>
           </div>
 
-          {!validProblem && <p className="car-submit-error">Для расчёта нужно описание проблемы от 2 до 2000 символов. <Link to="/home" className="rounded underline">Укажите проблему на главной.</Link></p>}
+          {!fromServiceRecords && !validProblem && <p className="car-submit-error">Для расчёта нужно описание проблемы от 2 до 2000 символов. <Link to="/home" className="rounded underline">Укажите проблему на главной.</Link></p>}
           {Object.values(errors).some(Boolean) && <p role="alert" className="car-submit-error">Проверьте отмеченные поля.</p>}
           {requestError && <p role="alert" className="car-submit-error">{requestError}</p>}
           <div className="car-actions">
-            <button type="button" onClick={goBack} className="car-back">Назад</button>
-            <button type="submit" disabled={busy} className="car-continue disabled:cursor-not-allowed disabled:opacity-50">{submitting ? 'Рассчитываем…' : 'Сохранить и продолжить'}</button>
+            {fromServiceRecords
+              ? <Link to="/service-records" replace className="car-back">Назад</Link>
+              : <button type="button" onClick={goBack} className="car-back">Назад</button>}
+            <button type="submit" disabled={busy} className="car-continue disabled:cursor-not-allowed disabled:opacity-50">{submitting ? submittingLabel : saveLabel}</button>
           </div>
           <p id="car-storage-note" className="car-prototype-note">Запомните автомобиль, чтобы не вводить его данные заново в этом браузере.</p>
         </form>
 
-        <aside className="car-help">
+        {!fromServiceRecords && <aside className="car-help">
           <section className="car-help-card" aria-labelledby="car-help-title">
             <h2 id="car-help-title">Зачем мы это спрашиваем?</h2>
             {explanations.map(({ icon: Icon, title, text }) => <div key={title} className="car-explanation"><Icon size={20} strokeWidth={1} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></div>)}
           </section>
           <p className="car-mileage-tip">Не знаете точный пробег? Укажите примерный — это не сильно повлияет на диапазон цены</p>
-        </aside>
+        </aside>}
       </div>
     </>
   )

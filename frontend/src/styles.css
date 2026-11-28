@@ -71,7 +71,8 @@
   .app-tab { @apply flex items-center whitespace-nowrap border-b-[3px] border-transparent text-sm leading-[17px] text-muted transition-colors hover:text-forest; }
   .app-tab:nth-child(1) { width: 56px; }
   .app-tab:nth-child(2) { width: 126px; }
-  .app-tab:nth-child(3) { width: 72px; }
+  .app-tab:last-child { width: 72px; }
+  .app-tab.app-tab-service-log { width: 159px; }
   .app-tab-active { @apply border-forest text-forest; }
   .app-header-actions { @apply ml-auto flex flex-1 items-center justify-end gap-5; }
   .account-button { @apply flex min-h-10 items-center gap-2.5 whitespace-nowrap rounded-lg text-sm leading-[17px]; }
@@ -186,8 +187,8 @@
   .history-toolbar { @apply flex min-h-14 items-center justify-between gap-5; }
   .history-tools { @apply flex items-start gap-4; }
   .history-search { @apply relative w-[390px] min-w-0; }
-  .history-search > svg { @apply pointer-events-none absolute top-[18px] left-4 text-muted; }
-  .history-search input { @apply block h-14 w-full rounded-lg border border-line bg-white pr-4 pl-12 text-sm leading-[17px] placeholder:text-muted focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/10; }
+  .history-search > svg, .service-log-search > svg { @apply pointer-events-none absolute top-[18px] left-4 text-muted; }
+  .history-search input, .service-log-search input { @apply block h-14 w-full rounded-lg border border-line bg-white pr-4 pl-12 text-sm leading-[17px] placeholder:text-muted focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/10; }
   .history-new { @apply inline-flex min-h-14 w-[210px] shrink-0 items-center justify-center gap-2.5 rounded-lg border border-forest bg-forest px-6 py-3 text-[15px] leading-[18px] font-semibold text-white transition-colors hover:bg-forest-hover; }
   .history-empty-state { @apply flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-4 py-8 text-center sm:min-h-[440px]; }
   .history-empty-icon { @apply grid size-[100px] shrink-0 place-items-center rounded-full bg-canvas text-[#98a39a]; }
@@ -217,8 +218,50 @@
   .history-dialog { @apply m-auto w-[calc(100%-32px)] max-w-lg rounded-xl border border-line bg-white p-7 text-ink shadow-xl; }
   .history-dialog::backdrop { background: rgb(25 39 29 / 30%); }
   .history-dialog-close { @apply grid size-8 shrink-0 place-items-center rounded text-muted hover:bg-sage; }
+
+  .service-log { @apply grid min-w-0 grid-cols-1 gap-6; }
+  .service-log-heading { @apply grid gap-2.5; }
+  .service-log-heading h1 { @apply text-[34px] leading-[41px] font-semibold tracking-[-0.7px] outline-none; }
+  .service-log-caption { @apply text-[13px] leading-4 text-muted; }
+  .service-log-caption a { @apply rounded hover:text-forest hover:underline; }
+  .service-log-subtitle { @apply text-sm leading-[17px] text-muted; }
+  .service-log-car { @apply flex flex-wrap items-center gap-3 text-sm; }
+  .service-log-car .car-select-wrap { @apply w-80 max-w-full; }
+  .service-log-toolbar { @apply flex min-h-14 items-center gap-4; }
+  .service-log-search { @apply relative min-w-0 flex-1; }
+  .service-log-add { @apply w-[250px] shrink-0; }
+  .service-log-table-wrap { @apply overflow-hidden rounded-xl bg-white; outline: 1px solid var(--color-line); outline-offset: -1px; }
+  .service-log-table { @apply w-full table-fixed border-collapse text-left; }
+  .service-log-table th:nth-child(1) { width: 13.515625%; }
+  .service-log-table th:nth-child(2) { width: 28.359375%; }
+  .service-log-table th:nth-child(3) { width: 14.6875%; }
+  .service-log-table th:nth-child(4) { width: 25%; }
+  .service-log-table th, .service-log-table td { @apply py-0 pr-1 pl-6 align-middle wrap-anywhere; }
+  .service-log-table th:last-child, .service-log-table td:last-child { @apply pr-6; }
+  .service-log-table th { @apply h-12 bg-[#f0f3f0] text-xs leading-[17px] font-normal text-muted uppercase; }
+  .service-log-table tbody tr { @apply h-[88px] border-t border-line bg-white text-sm leading-[17px]; }
+  .service-log-table tbody tr:hover, .service-log-table tbody tr:focus-within { background: #f6f8f5; }
+  .service-log-work { @apply text-[15px] leading-[18px] font-semibold; }
+  .service-log-row-actions { @apply flex items-center justify-between gap-2; }
+  .service-log-open { @apply min-h-9 rounded text-[15px] leading-[18px] font-semibold text-forest hover:underline; }
+  .service-log-delete { @apply grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-sage hover:text-error; }
+  .service-log-row-actions .service-log-delete { @apply -mr-2; }
+  .service-log-table td.service-log-table-message { @apply p-8 text-center text-sm leading-6 text-muted; }
+  .service-log-empty { @apply flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-4 py-8 text-center sm:min-h-[440px]; }
+  .service-log-empty-icon { @apply grid size-[100px] shrink-0 place-items-center rounded-full bg-canvas text-muted; }
+  .service-log-empty h2 { @apply text-2xl leading-[29px] font-semibold; }
+  .service-log-empty p { @apply max-w-[680px] text-base leading-[1.45] text-muted; }
+  .service-log-empty-add { @apply w-[300px] max-w-full; }
   .about-dialog { @apply m-auto w-[calc(100%-32px)] max-w-lg rounded-2xl border border-line bg-white p-7 text-ink shadow-xl; }
   .about-dialog::backdrop { background: rgb(25 39 29 / 30%); }
+}
+
+@media (1100px <= width < 1360px) {
+  .app-topbar-expanded { gap: 24px; }
+  .app-topbar-expanded .app-navigation { gap: 16px; }
+  .app-topbar-expanded .app-header-actions, .app-topbar-expanded .app-header-actions > div { min-width: 0; }
+  .app-topbar-expanded .account-button { max-width: 100%; }
+  .app-topbar-expanded .account-avatar, .app-topbar-expanded .account-button > svg, .app-topbar-expanded .back-button { flex-shrink: 0; }
 }
 
 @media (max-width: 1099px) {
@@ -258,6 +301,12 @@
   .history-col-actions { width: 20%; }
   .history-long-date { display: none; }
   .history-compact-date { display: block; }
+  .service-log-table th, .service-log-table td { padding-left: 16px; }
+  .service-log-table th:last-child, .service-log-table td:last-child { padding-right: 16px; }
+  .service-log-table th:nth-child(1) { width: 16%; }
+  .service-log-table th:nth-child(2) { width: 26%; }
+  .service-log-table th:nth-child(3) { width: 17%; }
+  .service-log-table th:nth-child(4) { width: 22%; }
 }
 
 @media (max-width: 767px) {
@@ -276,6 +325,17 @@
   .history-table td, .history-table td:last-child { display: block; padding: 0; }
   .history-row td::before { display: block; content: attr(data-label); margin-bottom: 6px; font-size: 11px; line-height: 15px; color: var(--color-muted); }
   .history-table td.history-empty { padding: 24px; border: 1px solid var(--color-line); border-radius: 12px; background: white; }
+  .service-log-toolbar { flex-direction: column; align-items: stretch; }
+  .service-log-add { width: 100%; }
+  .service-log-table-wrap { overflow: visible; background: transparent; outline: none; }
+  .service-log-table { display: block; }
+  .service-log-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .service-log-table tbody { display: grid; gap: 12px; }
+  .service-log-table tbody tr { display: grid; height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; border: 1px solid var(--color-line); border-radius: 12px; }
+  .service-log-table td, .service-log-table td:last-child { display: block; padding: 0; }
+  .service-log-table td:last-child { grid-column: 1 / -1; }
+  .service-log-table td[data-label]::before { display: block; content: attr(data-label); margin-bottom: 6px; color: var(--color-muted); font-size: 11px; line-height: 15px; }
+  .service-log-table td.service-log-table-message { padding: 8px; }
 }
 
 @media (max-width: 479px) {
@@ -319,6 +379,7 @@
   .valuation-continue { width: 100%; }
   .scenario-amount { font-size: 36px; line-height: 44px; }
   .scenario-save, .scenario-new { width: 100%; }
+  .service-log-heading h1 { font-size: 28px; line-height: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

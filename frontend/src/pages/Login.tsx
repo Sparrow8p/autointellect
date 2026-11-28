@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { BackButton } from '../components/BackButton'
 import { Brand } from '../components/Brand'
 import { api, errorMessage } from '../lib/api'
+import { sections } from '../routes'
 
 function AppleIcon() {
   return (
@@ -54,7 +55,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: (token: string) =>
       const result = await api<{ access_token: string }>('/auth/login', { method: 'POST', body, signal: controller.signal })
       onAuthenticated(result.access_token)
       const from: unknown = location.state?.from
-      const destination = typeof from === 'string' && ['/home', '/car', '/repair', '/valuation', '/scenarios', '/history'].includes(from) ? from : '/home'
+      const destination = typeof from === 'string' && sections.some((section) => section.path === from) ? from : '/home'
       void navigate(destination, { replace: true })
     } catch (error) {
       if (!controller.signal.aborted) setError(errorMessage(error))
