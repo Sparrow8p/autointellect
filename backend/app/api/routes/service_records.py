@@ -102,17 +102,16 @@ def list_records(
 # Важно: /report объявлен раньше /{record_id}, иначе «report» принимался бы за id.
 @router.get("/report")
 def service_report(car_id: int, current_user: CurrentUser, db: DbSession) -> Response:
-    """PDF «История обслуживания» для покупателя: все записи авто по порядку дат."""
+    """PDF «История обслуживания» для покупателя: записи авто по порядку дат.
+
+    Если записей нет, отдаёт пустой бланк. Файл скачивается (Content-Disposition: attachment).
+    """
     car = get_user_car(db, current_user, car_id)
     records = db.scalars(
         select(ServiceRecord)
         .where(ServiceRecord.car_id == car.id)
         .order_by(ServiceRecord.service_date, ServiceRecord.id)
     ).all()
-    if not records:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="No service records for this car"
-        )
     pdf = build_service_report(
         ReportCar(
             brand=car.brand, model=car.model, year=car.year, mileage=car.mileage, region=car.region
@@ -133,7 +132,7 @@ def service_report(car_id: int, current_user: CurrentUser, db: DbSession) -> Res
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="service-report-{car.id}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="service-report-{car.id}.pdf"'},
     )
 
 

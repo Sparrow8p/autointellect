@@ -204,7 +204,19 @@ def test_report_is_pdf(client, auth_headers):
     assert response.content.startswith(b"%PDF")
 
 
-def test_report_without_records_is_404(client, auth_headers):
+def test_report_is_downloaded_as_attachment(client, auth_headers):
+    car_id = make_car(client, auth_headers)
+    create(client, auth_headers, car_id)
+    response = client.get(f"{URL}/report", params={"car_id": car_id}, headers=auth_headers)
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="service-report-{car_id}.pdf"'
+    )
+
+
+def test_report_without_records_is_an_empty_form(client, auth_headers):
     car_id = make_car(client, auth_headers)
     response = client.get(f"{URL}/report", params={"car_id": car_id}, headers=auth_headers)
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith("attachment;")
+    assert response.content.startswith(b"%PDF")

@@ -149,6 +149,40 @@ def test_item_fields(client, auth_headers, parts):
     assert (item["region"], item["url"], item["price"]) == ("Москва", "https://shop/1", 2_500)
 
 
+def test_card_has_all_fields_for_the_frontend(client, auth_headers, parts):
+    # Контракт для карточки запчасти: название, цена, магазин, город (в поле region) и ссылка.
+    item = search(client, auth_headers, oem="04465-02220", condition="new")["items"][0]
+    assert set(item) == {
+        "id",
+        "brand",
+        "name",
+        "oem",
+        "manufacturer",
+        "price",
+        "condition",
+        "region",
+        "shop",
+        "url",
+        "collected_at",
+    }
+    assert item["name"] == "Колодки тормозные передние"
+    assert isinstance(item["price"], int)
+    assert search(client, auth_headers)["total"] == 5
+    assert set(search(client, auth_headers)) == {"total", "items", "vin"}
+
+
+def test_vin_and_oem_work_together(client, auth_headers, parts):
+    # Деталь Lada по номеру находится под VIN Lada, а деталь Toyota под ним — нет.
+    assert search(client, auth_headers, vin=LADA_VIN, oem="2105-1012005")["total"] == 1
+    assert search(client, auth_headers, vin=LADA_VIN, oem="04465-02220")["total"] == 0
+
+
+def test_price_and_condition_filters_together(client, auth_headers, parts):
+    body = search(client, auth_headers, min_price=500, max_price=2_500, condition="new")
+    assert sorted(item["price"] for item in body["items"]) == [600, 2_500]
+    assert search(client, auth_headers, condition="used", min_price=2_000)["total"] == 0
+
+
 def test_requires_token(client):
     assert client.get(URL).status_code == 401
 

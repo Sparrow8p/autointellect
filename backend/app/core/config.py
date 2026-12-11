@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     annual_running_costs_rate: float = Field(default=0.08, gt=0, le=1)
     # Папка для загруженных файлов (чеки); относительный путь считается от папки backend.
     upload_dir: str = "uploads"
+    # Если рыночной цены нет в базе, спросить Дром прямо в запросе (медленно: несколько секунд).
+    drom_live_enabled: bool = True
     # JSON-список в переменной окружения, например: ["http://localhost:3000"]
     cors_origins: list[str] = []
 

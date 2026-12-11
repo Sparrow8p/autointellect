@@ -3,13 +3,26 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
-from app.models import MarketPrice
+from app.core.config import get_settings
+from app.models import Brand, CarModel
 from app.schemas.market_price import MarketPriceResponse
-from app.services.market_prices import BAND_SIZE, MAX_BAND, pick_price
+from app.services import drom_live
+from app.services.market_prices import BAND_SIZE, MAX_BAND
 
 router = APIRouter(prefix="/market-prices", tags=["market-prices"])
+
+
+def _in_reference(db: Session, brand: str, model: str) -> bool:
+    """Марка и модель есть в справочнике: на произвольные названия Дром не спрашиваем."""
+    found = db.scalar(
+        select(CarModel.id)
+        .join(Brand, Brand.id == CarModel.brand_id)
+        .where(Brand.name == brand, CarModel.name == model)
+    )
+    return found is not None
 
 
 @router.get("", response_model=MarketPriceResponse)
@@ -21,15 +34,18 @@ def market_price(
     year: Annotated[int, Query(ge=1950, le=date.today().year + 1)],
     mileage: Annotated[int, Query(ge=0, le=2_000_000)],
 ) -> MarketPriceResponse:
-    """Рыночная цена для автозаполнения поля «цена авто».
+    """Рыночная цена для автозаполнения поля «цена авто», берётся с auto.drom.ru.
 
-    Берётся та же корзина пробега (по 50 000 км) и ближайший год выпуска, но не дальше 2 лет.
+    Цена считается по свежим объявлениям Дрома: медиана по той же корзине пробега (по 50 000 км).
+    Если для нужного года объявлений мало, берётся ближайший год, но не дальше 2 лет
+    (тогда `exact_year=false`). Ответ Дрома 3 часа хранится в памяти сервера, поэтому повторный
+    запрос по тому же авто мгновенный, а первый занимает несколько секунд (до ~30 в худшем случае).
+    Запрос делается только для марок и моделей из справочника. В базу ничего не пишется.
     Если данных нет — 404, поле на фронте просто остаётся пустым.
     """
-    rows = db.scalars(
-        select(MarketPrice).where(MarketPrice.brand == brand, MarketPrice.model == model)
-    ).all()
-    picked = pick_price(rows, year, mileage)
+    picked = None
+    if get_settings().drom_live_enabled and _in_reference(db, brand, model):
+        picked = drom_live.fetcher.find_price(brand, model, year, mileage)
     if picked is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No market price for this car"
@@ -42,6 +58,6 @@ def market_price(
         exact_year=exact_year,
         mileage_from=row.mileage_band,
         mileage_to=None if row.mileage_band >= MAX_BAND else row.mileage_band + BAND_SIZE - 1,
-        source=row.source,
+        source=drom_live.SOURCE,
         collected_at=row.collected_at,
     )

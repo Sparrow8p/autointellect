@@ -4,11 +4,12 @@
 
     python -m scripts.debug_drom                 # Hyundai Solaris 2020
     python -m scripts.debug_drom --year 2018
+    python -m scripts.debug_drom --brand Toyota --model Camry --year 2017
     python -m scripts.debug_drom --url "https://auto.drom.ru/toyota/camry/"
 
 Выводит код ответа, адрес после переходов и то, что нашлось в разметке, и сохраняет страницу в
 `drom_debug.html`. Этот файл (или первые строки вывода) нужны, чтобы поправить разбор страницы.
-Правила те же, что у основного скрипта: честный User-Agent, проверка robots.txt, один запрос.
+Правила те же, что у живого запроса в API: честный User-Agent, проверка robots.txt, один запрос.
 """
 
 import argparse
@@ -20,6 +21,8 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
+from app.services.drom_client import USER_AGENT, Stopped, load_robots
+from app.services.drom_live import make_slug
 from app.services.drom_parser import (
     _MILEAGE,
     _TITLE_YEAR,
@@ -30,7 +33,6 @@ from app.services.drom_parser import (
     looks_like_captcha,
     parse_listings,
 )
-from scripts.collect_prices import CARS, USER_AGENT, Stopped, load_robots
 
 OUTPUT = Path("drom_debug.html")
 CARD_OUTPUT = Path("drom_debug_card.html")
@@ -71,13 +73,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
+    parser.add_argument("--brand", default="Hyundai", help="марка, как в справочнике")
+    parser.add_argument("--model", default="Solaris", help="модель, как в справочнике")
     parser.add_argument("--year", type=int, default=2020)
-    parser.add_argument(
-        "--url", help="адрес страницы целиком (по умолчанию Solaris с фильтром года)"
-    )
+    parser.add_argument("--url", help="адрес страницы целиком (вместо марки, модели и года)")
     args = parser.parse_args()
 
-    url = args.url or build_url(CARS[2], args.year)  # CARS[2] — Hyundai Solaris
+    car = make_slug(args.brand, args.model)
+    if car is None and not args.url:
+        print("По такому названию адрес на Дроме не составить, укажите --url")
+        return 1
+    url = args.url or build_url(car, args.year)
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
     try:

@@ -1,20 +1,45 @@
-import pytest
-from sqlalchemy import func, select
+"""GET /api/market-prices: на Дром не ходим, вместо него подставляется заготовленный ответ."""
 
-from app.models import MarketPrice
-from app.services.market_price_store import upsert_prices
-from app.services.market_prices import Aggregate
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+
+from app.api.routes import market_prices as route
+from app.services.drom_live import LivePrice
 
 URL = "/api/market-prices"
+COLLECTED = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+
+
+class FakeFetcher:
+    """Вместо LiveFetcher: отдаёт заготовленную цену и запоминает вопросы."""
+
+    def __init__(self, answer):
+        self.answer, self.calls = answer, []
+
+    def find_price(self, brand, model, year, mileage):
+        self.calls.append((brand, model, year, mileage))
+        return self.answer
+
+
+def price(year=2018, band=50_000, value=800_000, samples=12):
+    return LivePrice(year, band, value, samples, COLLECTED)
 
 
 @pytest.fixture()
-def add_price(session_factory):
-    def add(brand, model, year, band, price, samples=12, source="drom"):
-        with session_factory() as db:
-            upsert_prices(db, brand, model, [Aggregate(year, band, price, samples)], source)
+def drom(monkeypatch):
+    """drom(answer) подменяет Дром ответом (цена и признак «год точный») или None."""
 
-    return add
+    def install(answer, enabled=True):
+        fetcher = FakeFetcher(answer)
+        monkeypatch.setattr(route.drom_live, "fetcher", fetcher)
+        monkeypatch.setattr(
+            route, "get_settings", lambda: SimpleNamespace(drom_live_enabled=enabled)
+        )
+        return fetcher
+
+    return install
 
 
 def ask(client, headers, brand="Hyundai", model="Solaris", year=2018, mileage=85_000):
@@ -22,8 +47,8 @@ def ask(client, headers, brand="Hyundai", model="Solaris", year=2018, mileage=85
     return client.get(URL, params=params, headers=headers)
 
 
-def test_exact_match(client, auth_headers, add_price):
-    add_price("Hyundai", "Solaris", 2018, 50_000, 800_000)
+def test_exact_match(client, auth_headers, drom):
+    fetcher = drom((price(), True))
     response = ask(client, auth_headers)
     assert response.status_code == 200
     body = response.json()
@@ -33,46 +58,49 @@ def test_exact_match(client, auth_headers, add_price):
     assert body["exact_year"] is True
     assert (body["mileage_from"], body["mileage_to"]) == (50_000, 99_999)
     assert body["source"] == "drom"
+    assert body["collected_at"].startswith("2026-12-08T12:00:00")
+    assert fetcher.calls == [("Hyundai", "Solaris", 2018, 85_000)]
 
 
-def test_nearest_year_is_marked_as_approximate(client, auth_headers, add_price):
-    add_price("Hyundai", "Solaris", 2017, 50_000, 700_000)
+def test_nearest_year_is_marked_as_approximate(client, auth_headers, drom):
+    drom((price(year=2017, value=700_000), False))
     body = ask(client, auth_headers).json()
     assert (body["year"], body["exact_year"], body["price"]) == (2017, False, 700_000)
 
 
-def test_exact_year_wins_over_nearby_year(client, auth_headers, add_price):
-    add_price("Hyundai", "Solaris", 2017, 50_000, 700_000)
-    add_price("Hyundai", "Solaris", 2018, 50_000, 800_000)
-    assert ask(client, auth_headers).json()["price"] == 800_000
-
-
-def test_open_ended_last_band(client, auth_headers, add_price):
-    add_price("Hyundai", "Solaris", 2018, 250_000, 400_000)
+def test_open_ended_last_band(client, auth_headers, drom):
+    drom((price(band=250_000), True))
     body = ask(client, auth_headers, mileage=400_000).json()
     assert (body["mileage_from"], body["mileage_to"]) == (250_000, None)
 
 
-def test_cyrillic_brand_name(client, auth_headers, add_price):
-    add_price("Lada (ВАЗ)", "Granta", 2020, 0, 600_000)
+def test_no_data_is_404(client, auth_headers, drom):
+    drom(None)
+    response = ask(client, auth_headers)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No market price for this car"
+
+
+def test_live_fetch_only_for_cars_from_reference(client, auth_headers, drom):
+    fetcher = drom((price(), True))
+    assert ask(client, auth_headers, model="Не существует").status_code == 404
+    assert ask(client, auth_headers, brand="Не существует").status_code == 404
+    assert fetcher.calls == []
+
+
+def test_can_be_switched_off(client, auth_headers, drom):
+    fetcher = drom((price(), True), enabled=False)
+    assert ask(client, auth_headers).status_code == 404
+    assert fetcher.calls == []
+
+
+def test_cyrillic_brand_name(client, auth_headers, drom):
+    fetcher = drom((price(year=2020), True))
     response = ask(
         client, auth_headers, brand="Lada (ВАЗ)", model="Granta", year=2020, mileage=10_000
     )
-    assert response.json()["price"] == 600_000
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        {"year": 2021},  # от ближайшего года (2018) больше двух лет
-        {"mileage": 120_000},  # другая корзина пробега
-        {"model": "Rio"},  # нет данных по модели
-        {"brand": "Kia"},  # нет данных по марке
-    ],
-)
-def test_no_data_is_404(client, auth_headers, add_price, query):
-    add_price("Hyundai", "Solaris", 2018, 50_000, 800_000)
-    assert ask(client, auth_headers, **query).status_code == 404
+    assert response.status_code == 200
+    assert fetcher.calls == [("Lada (ВАЗ)", "Granta", 2020, 10_000)]
 
 
 def test_requires_token(client):
@@ -89,15 +117,7 @@ def test_requires_token(client):
         {"brand": "", "model": "Rio", "year": 2018, "mileage": 1},
     ],
 )
-def test_invalid_query_is_rejected(client, auth_headers, params):
+def test_invalid_query_is_rejected(client, auth_headers, drom, params):
+    fetcher = drom((price(), True))
     assert client.get(URL, params=params, headers=auth_headers).status_code == 422
-
-
-def test_upsert_updates_instead_of_duplicating(session_factory):
-    with session_factory() as db:
-        upsert_prices(db, "Kia", "Rio", [Aggregate(2019, 0, 900_000, 5)], "drom")
-        upsert_prices(db, "Kia", "Rio", [Aggregate(2019, 0, 950_000, 8)], "drom")
-        upsert_prices(db, "Kia", "Rio", [Aggregate(2019, 0, 1, 1)], "manual")  # другой источник
-        assert db.scalar(select(func.count()).select_from(MarketPrice)) == 2
-        drom = db.scalar(select(MarketPrice).where(MarketPrice.source == "drom"))
-        assert (int(drom.price), drom.samples) == (950_000, 8)
+    assert fetcher.calls == []

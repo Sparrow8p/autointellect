@@ -2,6 +2,7 @@ import os
 
 # Переменные должны быть заданы ДО импорта приложения (настройки читаются при импорте).
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["DROM_LIVE_ENABLED"] = "false"  # в тестах в сеть не ходим
 os.environ["SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
 
 import pytest  # noqa: E402

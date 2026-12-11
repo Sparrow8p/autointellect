@@ -63,6 +63,37 @@ def _date(value: date) -> str:
     return value.strftime("%d.%m.%Y")
 
 
+BLANK_ROWS = 10  # строк в пустом бланке
+
+
+def _blank_form(normal: ParagraphStyle, small: ParagraphStyle) -> list:
+    """Пустой бланк: таблица без записей, которую можно распечатать и заполнить от руки."""
+    header = ["Дата", "Пробег, км", "СТО", "Выполненные работы", "Сумма, ₽"]
+    rows = [header] + [[""] * len(header) for _ in range(BLANK_ROWS)]
+    table = Table(
+        rows,
+        colWidths=[24 * mm, 26 * mm, 34 * mm, 58 * mm, 28 * mm],
+        rowHeights=[8 * mm] + [10 * mm] * BLANK_ROWS,
+    )
+    table.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, 0), FONT_BOLD),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]
+        )
+    )
+    return [
+        Paragraph("Записей об обслуживании пока нет. Бланк можно распечатать и заполнить.", normal),
+        Spacer(1, 4 * mm),
+        table,
+        Spacer(1, 6 * mm),
+    ]
+
+
 def build_service_report(
     car: ReportCar, records: Sequence[ReportRecord], generated_on: date
 ) -> bytes:
@@ -91,6 +122,9 @@ def build_service_report(
         ),
         Spacer(1, 6 * mm),
     ]
+
+    if not ordered:
+        story += _blank_form(normal, small)
 
     for record in ordered:
         parts = [_date(record.service_date)]

@@ -1,6 +1,5 @@
 from app.models.calculation import Calculation
 from app.models.car import Car
-from app.models.market_price import MarketPrice
 from app.models.part import Part
 from app.models.reference import Brand, CarModel, Region
 from app.models.service_record import ServiceRecord, ServiceWork
@@ -12,7 +11,6 @@ __all__ = [
     "Calculation",
     "Car",
     "CarModel",
-    "MarketPrice",
     "Part",
     "Region",
     "ServiceRecord",

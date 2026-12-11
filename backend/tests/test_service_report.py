@@ -80,3 +80,13 @@ def test_receipt_marker():
 def test_many_records_make_several_pages():
     records = [record(date(2026, 1, 1), [ReportWork(f"Работа {i}", 100)]) for i in range(60)]
     assert len(PdfReader(BytesIO(make_pdf(records))).pages) > 1
+
+
+def test_no_records_gives_an_empty_form():
+    pdf = make_pdf([])
+    assert pdf.startswith(b"%PDF")
+    text = text_of(pdf)
+    assert "Hyundai Solaris" in text
+    assert "Записей: 0" in text
+    assert "Записей об обслуживании пока нет" in text
+    assert "Выполненные работы" in text  # шапка бланка
