@@ -1,11 +1,13 @@
 import { closeOnBackdrop } from '../lib/dialog'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, LogOut, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, History, LogOut, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { sections } from '../routes'
 import { BackButton } from './BackButton'
 import { Brand } from './Brand'
 import type { ApiUser } from '../lib/api'
+
+const mobileFlowRoutes = ['/home', '/car', '/problem', '/repair', '/valuation', '/scenarios', '/history']
 
 export function Layout({ user, onLogout, canDescribe, canReview, canValue, canViewScenarios }: {
   user: ApiUser
@@ -26,6 +28,8 @@ export function Layout({ user, onLogout, canDescribe, canReview, canValue, canVi
   }
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const isParts = pathname === '/parts'
+  const mobileFlow = mobileFlowRoutes.includes(pathname)
   useEffect(() => {
     if (!menuOpen) return
     function closeOutside(event: Event) {
@@ -44,21 +48,27 @@ export function Layout({ user, onLogout, canDescribe, canReview, canValue, canVi
   const aboutDialog = useRef<HTMLDialogElement>(null)
 
   return (
-    <div className="min-h-dvh">
+    <div className={mobileFlow ? 'min-h-dvh app-mobile-flow' : 'min-h-dvh'}>
       <a href="#main-content" className="skip-link">Перейти к содержимому</a>
       <header className="app-header">
-        <div className="app-shell app-topbar app-topbar-expanded">
+        <div className={`app-shell app-topbar app-topbar-expanded${isParts ? ' app-topbar-parts' : ''}${pathname === '/home' ? ' app-mobile-home' : ''}`}>
           <Brand />
           <nav aria-label="Основная навигация" className="app-navigation">
             <NavLink to="/home" className={({ isActive }) => isActive || ['/car', '/problem', '/repair', '/valuation', '/scenarios'].includes(pathname) ? 'app-tab app-tab-active' : 'app-tab'}>Главная</NavLink>
             <NavLink to="/history" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>История<span className="hidden sm:inline">&nbsp;расчётов</span></NavLink>
             <NavLink to="/service-records" className={({ isActive }) => isActive ? 'app-tab app-tab-service-log app-tab-active' : 'app-tab app-tab-service-log'}>Журнал<span className="hidden sm:inline">&nbsp;обслуживания</span></NavLink>
-            <button type="button" onClick={() => aboutDialog.current?.showModal()} className="app-tab">О сервисе</button>
             <NavLink to="/parts" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>Запчасти</NavLink>
+            <button type="button" onClick={() => aboutDialog.current?.showModal()} className="app-tab">О сервисе</button>
           </nav>
 
           <div className="app-header-actions">
-            {pathname !== '/home' && <BackButton />}
+            {pathname !== '/home' && !isParts && <BackButton />}
+            {pathname === '/problem' && <Link to="/history" className="app-mobile-shortcut app-mobile-history">
+              История <History size={16} aria-hidden="true" />
+            </Link>}
+            {pathname === '/history' && <Link to="/home" className="app-mobile-shortcut">
+              На главную <ArrowRight size={16} aria-hidden="true" />
+            </Link>}
             <div ref={account} className="relative" onKeyDown={(event) => {
               if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus() }
             }}>

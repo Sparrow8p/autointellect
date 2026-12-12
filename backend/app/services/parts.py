@@ -3,7 +3,6 @@
 import re
 from dataclasses import dataclass
 
-CONDITIONS = ("new", "used")
 MAX_PRICE = 10_000_000
 
 _VIN = re.compile(r"[A-HJ-NPR-Z0-9]{17}")  # в VIN не бывает букв I, O, Q
@@ -59,17 +58,18 @@ class VinInfo:
 
 @dataclass(frozen=True)
 class Offer:
-    """Одно предложение запчасти от магазина (то, что парсер или CSV отдают для сохранения)."""
+    """Предложение с текущей страницы Бибинета."""
 
     shop: str
     name: str
     oem: str
     price: int  # ₽
     condition: str  # new / used
+    url: str
     brand: str | None = None
     manufacturer: str | None = None
     region: str | None = None
-    url: str | None = None
+    position: str = ""
 
 
 def normalize_oem(value: str) -> str:
@@ -80,11 +80,6 @@ def normalize_oem(value: str) -> str:
 def normalize_text(value: str) -> str:
     """Нижний регистр и одиночные пробелы: для поиска по названию."""
     return " ".join(value.lower().split())
-
-
-def offer_key(offer: Offer) -> str:
-    """Ключ предложения внутри магазина: ссылка, а без неё номер + состояние + регион."""
-    return offer.url or f"{normalize_oem(offer.oem)}|{offer.condition}|{offer.region or ''}"
 
 
 def parse_vin(vin: str) -> VinInfo:

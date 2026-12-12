@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { api, errorMessage } from '../lib/api'
 import type { ApiCar, EstimateResult } from '../lib/api'
 import type { FormEvent } from 'react'
-import { ArrowRight, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CarFront, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
-const suggestions = ['Стук в подвеске', 'Не заводится', 'Повреждён передний бампер', 'Горит Check Engine', 'Замена масла']
+const suggestions = [
+  { text: 'Стук в подвеске' },
+  { text: 'Не заводится' },
+  { text: 'Повреждён передний бампер', shortLabel: 'Бампер' },
+  { text: 'Горит Check Engine', shortLabel: 'Check Engine' },
+  { text: 'Замена масла' },
+]
 const steps = [
   'Выберите автомобиль и опишите проблему',
   'Получите честный диапазон цен',
@@ -77,13 +83,17 @@ export function Problem({ car, problem, onProblemChange, onCalculated }: {
 
   return (
     <>
-      <section aria-labelledby="home-title">
-        <p className="text-[13px] leading-4 text-muted">Шаг 2 · {car.brand} {car.model}, {car.year} · <Link to="/home" className="underline">Сменить автомобиль</Link></p>
+      <section aria-labelledby="home-title" className="problem-heading">
+        <p className="problem-desktop-car text-[13px] leading-4 text-muted">Шаг 2 · {car.brand} {car.model}, {car.year} · <Link to="/home" className="underline">Сменить автомобиль</Link></p>
+        <Link to="/home" className="problem-mobile-car">
+          <CarFront size={20} aria-hidden="true" />
+          <span><strong>{car.brand} {car.model}, {car.year}</strong><span>Сменить автомобиль</span></span>
+        </Link>
         <h1 id="home-title" tabIndex={-1} className="home-title">Что случилось с машиной?</h1>
       </section>
 
       <div className="home-content">
-        <form onSubmit={handleSubmit} className="min-w-0">
+        <form onSubmit={handleSubmit} className="problem-form min-w-0">
           <p className="home-description">Расскажите, что вас беспокоит. Мы поможем разобраться в стоимости и вариантах.</p>
           <label htmlFor="problem" className="sr-only">Описание проблемы</label>
           <div className="home-problem-field">
@@ -102,9 +112,9 @@ export function Problem({ car, problem, onProblemChange, onCalculated }: {
             <span id="problem-count" className="home-problem-count">{problem.length} / 1 000</span>
           </div>
 
-          <p id="problem-hint" className="mt-6 text-[13px] leading-4 text-muted">Или выберите частую проблему</p>
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {suggestions.map((suggestion) => (
+          <p id="problem-hint" className="problem-hint mt-6 text-[13px] leading-4 text-muted">Или выберите частую проблему</p>
+          <div className="problem-suggestions mt-3 flex flex-wrap gap-2.5">
+            {suggestions.map(({ text: suggestion, shortLabel }) => (
               <button
                 type="button"
                 key={suggestion}
@@ -113,7 +123,7 @@ export function Problem({ car, problem, onProblemChange, onCalculated }: {
                 onClick={() => { setError(''); onProblemChange(problem === suggestion ? '' : suggestion) }}
                 className={problem === suggestion ? 'problem-tag problem-tag-active' : 'problem-tag'}
               >
-                {suggestion}
+                {shortLabel ? <><span className="problem-tag-full">{suggestion}</span><span className="problem-tag-short">{shortLabel}</span></> : suggestion}
               </button>
             ))}
           </div>

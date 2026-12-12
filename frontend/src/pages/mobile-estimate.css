@@ -1,0 +1,231 @@
+@media (min-width: 1100px) {
+  .valuation-page .valuation-content {
+    grid-template-rows: max-content auto;
+    row-gap: 24px;
+  }
+
+  .valuation-page .valuation-summary { grid-area: 1 / 2 / span 2; }
+  .valuation-page .valuation-actions { grid-area: 2 / 1; }
+}
+
+@media (640px <= width < 1100px) {
+  .valuation-page .valuation-actions { grid-row: 2; }
+}
+
+@media (max-width: 639px) {
+  .repair-page,
+  .valuation-page {
+    --estimate-panel: #f7f6f3;
+    --estimate-tint: #edf3ec;
+    --estimate-border: #4b8153;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .app-mobile-flow .repair-page .home-title,
+  .app-mobile-flow .valuation-page .home-title {
+    margin-top: 0;
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+
+  .repair-breadcrumbs,
+  .repair-range-label,
+  .repair-works-title,
+  .repair-page .repair-confidence-info,
+  .repair-summary-title,
+  .repair-summary-context,
+  .valuation-breadcrumbs,
+  .valuation-title-detail,
+  .valuation-page .valuation-context,
+  .valuation-form-kicker,
+  .valuation-page .valuation-orientation,
+  .valuation-action-note {
+    display: none;
+  }
+
+  .repair-page .repair-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .repair-page .repair-estimate {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+
+  .repair-page :is(.repair-works, .repair-range, .repair-confidence) { grid-column: 1 / -1; }
+
+  .repair-page .repair-details {
+    border: 1px solid var(--estimate-border);
+    border-radius: 10px;
+    background: var(--estimate-panel);
+    box-shadow: none;
+  }
+
+  .repair-page .repair-works { order: -1; }
+  .repair-page .repair-works-mobile-title,
+  .repair-page .repair-confidence-shield,
+  .repair-page .repair-midpoint,
+  .valuation-page .valuation-car-note { display: block; }
+
+  .repair-page .repair-details > summary {
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 46px;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .repair-page .repair-details h2 { font-size: 12px; line-height: 16px; }
+  .repair-page .repair-works h2 { font-size: 16px; line-height: 20px; }
+  .repair-page .repair-details summary > svg { width: 14px; height: 14px; }
+  .repair-page .repair-details-body,
+  .repair-page .repair-works-note {
+    padding-inline: 12px;
+    padding-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .repair-page .repair-factor .list-disc { padding-left: 24px; }
+  .repair-page .repair-works li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-block: 4px;
+  }
+
+  .repair-page .repair-range {
+    gap: 4px;
+    padding: 14px 10px;
+    border: 1px solid var(--estimate-border);
+    border-radius: 10px;
+    background: var(--estimate-tint);
+    color: var(--color-forest);
+    text-align: center;
+  }
+
+  .repair-page .repair-price { font-size: 18px; line-height: 22px; font-weight: 700; }
+  .repair-page .repair-midpoint { font-size: 12px; line-height: 16px; font-weight: 600; }
+  .repair-page .repair-context { font-size: 11px; line-height: 15px; }
+
+  .repair-page .repair-confidence {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #81634b;
+    border-radius: 10px;
+    background: #f9e0cb;
+  }
+
+  .repair-page .repair-confidence-shield { color: #aa3d1d; }
+  .repair-page .repair-confidence h2 { color: var(--color-ink); }
+  .repair-page .repair-confidence p { color: #615348; }
+
+  .repair-page .repair-summary {
+    margin-top: auto;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .repair-page .repair-actions { gap: 4px; }
+  .repair-page .repair-actions .repair-action-secondary {
+    justify-self: center;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-forest);
+    font-size: 13px;
+    text-decoration: underline;
+  }
+
+  .repair-page .repair-actions .repair-action-primary,
+  .valuation-page .valuation-continue {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 10px;
+    padding-block: 8px;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+
+  .repair-page .repair-actions .repair-action-primary,
+  .valuation-page .valuation-continue:enabled {
+    border-color: var(--mobile-primary, var(--color-forest));
+    background: var(--mobile-primary, var(--color-forest));
+  }
+
+  .valuation-page .valuation-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .valuation-page .valuation-form-card,
+  .valuation-page .valuation-summary {
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .valuation-page .valuation-question,
+  .valuation-page #valuation-hint,
+  .valuation-page .valuation-growth,
+  .valuation-page .valuation-car-note {
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+  }
+
+  .valuation-page .valuation-input {
+    height: 50px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+  }
+
+  .valuation-page .valuation-input:focus { border-color: var(--color-forest); }
+  .valuation-page .valuation-input[aria-invalid="true"] { border-color: var(--color-error); }
+  .valuation-page .valuation-market-info {
+    order: 1;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .valuation-page .valuation-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--estimate-border);
+    border-radius: 10px;
+    background: var(--estimate-tint);
+    text-align: center;
+  }
+
+  .valuation-page .valuation-result h2,
+  .valuation-page .valuation-price { font-size: 13px; font-weight: 600; line-height: 17px; }
+  .valuation-page .valuation-car-note,
+  .valuation-page .valuation-growth { text-align: center; }
+  .valuation-page .valuation-actions { margin-top: auto; }
+}

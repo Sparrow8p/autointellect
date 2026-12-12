@@ -39,6 +39,10 @@ async function request(path: string, options: Options): Promise<Response> {
       setToken(null)
       window.dispatchEvent(new Event('auth-expired'))
     }
+    if (path.startsWith('/parts?') && [422, 502, 503, 504].includes(response.status)) {
+      const detail = await response.json().then((data) => data?.detail).catch(() => null)
+      if (typeof detail === 'string') throw new ApiError(response.status, detail)
+    }
     const messages: Record<number, string> = {
       401: path.startsWith('/auth/') ? 'Неверный email или пароль.' : 'Сессия истекла. Войдите снова.',
       404: 'Запись не найдена или недоступна.',

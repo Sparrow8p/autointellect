@@ -1,4 +1,4 @@
-import { ReportActions } from '../components/ReportActions'
+import { ServiceLogToolbar } from '../components/ServiceLogToolbar'
 import { matchesProfile } from '../lib/carProfileStorage'
 import type { CarProfileDraft } from '../types/carProfile'
 import { closeOnBackdrop } from '../lib/dialog'
@@ -200,15 +200,13 @@ function ServiceLog({ carId, carsPending, carsError, onRetryCars }: {
 
   return (
     <>
-      {carId !== undefined && <ReportActions key={carId} carId={carId} empty={records?.length === 0} />}
-      <div className="service-log-toolbar">
-        <div className="service-log-search">
+      <ServiceLogToolbar carId={carId} empty={records?.length === 0} addControl={addButton()}
+        searchControl={<div className="service-log-search">
           <Search size={20} strokeWidth={1} aria-hidden="true" />
           <label className="sr-only" htmlFor="service-log-search">Поиск по типу работы или дате</label>
           <input id="service-log-search" type="search" placeholder="Поиск по типу работы или дате..." value={search} onChange={(event) => setSearch(event.target.value)} />
-        </div>
-        {addButton()}
-      </div>
+        </div>}
+      />
 
       {pending && <p role="status" className="rounded-xl border border-line bg-white p-8 text-center text-sm text-muted">Загружаем журнал обслуживания…</p>}
       {problem && <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-white p-4 text-sm">

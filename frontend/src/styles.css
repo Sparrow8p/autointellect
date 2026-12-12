@@ -228,6 +228,7 @@
   .service-log-car .car-select-wrap { @apply w-80 max-w-full; }
   .service-log-toolbar { @apply flex min-h-14 items-center gap-4; }
   .service-log-search { @apply relative min-w-0 flex-1; }
+  .service-log-pdf { @apply w-[282px] shrink-0 border-line bg-white enabled:hover:border-forest/40 enabled:hover:bg-sage disabled:cursor-wait disabled:bg-[#e8ece8] disabled:text-muted; }
   .service-log-add { @apply w-[250px] shrink-0; }
   .service-log-table-wrap { @apply overflow-hidden rounded-xl bg-white; outline: 1px solid var(--color-line); outline-offset: -1px; }
   .service-log-table { @apply w-full table-fixed border-collapse text-left; }
@@ -246,10 +247,10 @@
   .service-log-delete { @apply grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-sage hover:text-error; }
   .service-log-row-actions .service-log-delete { @apply -mr-2; }
   .service-log-table td.service-log-table-message { @apply p-8 text-center text-sm leading-6 text-muted; }
-  .service-log-empty { @apply flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-4 py-8 text-center sm:min-h-[440px]; }
+  .service-log-empty, .parts-empty { @apply flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-4 py-8 text-center sm:min-h-[440px]; }
   .service-log-empty-icon { @apply grid size-[100px] shrink-0 place-items-center rounded-full bg-canvas text-muted; }
-  .service-log-empty h2 { @apply text-2xl leading-[29px] font-semibold; }
-  .service-log-empty p { @apply max-w-[680px] text-base leading-[1.45] text-muted; }
+  .service-log-empty h2, .parts-empty h2 { @apply text-2xl leading-[29px] font-semibold; }
+  .service-log-empty p, .parts-empty p { @apply max-w-[680px] text-base leading-[1.45] text-muted; }
   .service-log-empty-add { @apply w-[300px] max-w-full; }
   .about-dialog { @apply m-auto w-[calc(100%-32px)] max-w-lg rounded-2xl border border-line bg-white p-7 text-ink shadow-xl; }
   .about-dialog::backdrop { background: rgb(25 39 29 / 30%); }
@@ -318,6 +319,11 @@
   .history-search { flex: 1; width: auto; }
 }
 
+@media (640px <= width < 900px) {
+  .service-log-toolbar:has(.service-log-pdf) { flex-wrap: wrap; }
+  .service-log-toolbar:has(.service-log-pdf) .service-log-search { flex-basis: 100%; }
+}
+
 @media (max-width: 639px) {
   .history-tools { flex-direction: column; }
   .history-search, .history-new { width: 100%; }
@@ -329,7 +335,7 @@
   .history-row td::before { display: block; content: attr(data-label); margin-bottom: 6px; font-size: 11px; line-height: 15px; color: var(--color-muted); }
   .history-table td.history-empty { padding: 24px; border: 1px solid var(--color-line); border-radius: 12px; background: white; }
   .service-log-toolbar { flex-direction: column; align-items: stretch; }
-  .service-log-add { width: 100%; }
+  .service-log-add, .service-log-pdf { width: 100%; }
   .service-log-table-wrap { overflow: visible; background: transparent; outline: none; }
   .service-log-table { display: block; }
   .service-log-table thead { position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -390,28 +396,38 @@
 }
 
 @layer components {
-  .parts-title { font-size: clamp(28px, 2.4vw, 32px); }
-  .parts-search { @apply grid grid-cols-[minmax(0,1fr)_132px] gap-4; }
-  .parts-search .service-log-search input { height: 50px; }
-  .parts-search .service-log-search > svg { top: 15px; }
-  .parts-search .primary-button { @apply min-h-[50px] rounded-lg text-[15px] font-semibold; }
-  .parts-filters { @apply grid items-center justify-between gap-5 rounded-xl border border-line bg-white px-6 py-4 text-sm; grid-template-columns: minmax(255px,270px) auto minmax(210px,250px) minmax(146px,190px); }
-  .parts-filters .car-control { @apply h-[50px] text-sm; }
-  .parts-filters .car-select-wrap > svg { top: 16px; }
-  .parts-price-fields { @apply grid grid-cols-[auto_1fr_1fr] items-center gap-3; }
-  .parts-price-fields input.car-control { @apply h-11 px-3; }
+  .parts-heading { @apply grid gap-2.5; }
+  .parts-heading h1 { @apply text-[34px] leading-[41px] font-semibold tracking-[-0.7px] outline-none; }
+  .parts-search { @apply grid grid-cols-[minmax(0,1fr)_150px] gap-4; }
+  .parts-search .primary-button, .parts-empty .primary-button { @apply min-h-14 rounded-lg border border-forest px-6 text-[15px] leading-[18px] font-semibold; }
+  .parts-toggle { @apply hidden; }
+  .parts-vehicle { @apply flex flex-wrap items-end gap-4 rounded-xl border border-line bg-white p-4 sm:px-6 sm:py-5; }
+  .parts-vehicle label { @apply grid min-w-0 flex-[1_1_200px] gap-2 text-sm font-medium; }
+  .parts-vehicle .car-control { @apply h-12 min-w-0 text-sm font-normal; }
+  .parts-vehicle .service-log-open { @apply h-12 px-2; }
+  .parts-filters { @apply flex items-center justify-between gap-6 rounded-xl border border-line bg-white px-6 py-5 text-sm leading-[17px]; }
+  .parts-filters .car-control { @apply text-sm leading-[17px]; }
+  .parts-price-fields { @apply grid w-[267px] max-w-full grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3; }
+  .parts-price-fields .car-control { @apply h-12; }
+  .parts-conditions { @apply flex flex-wrap items-center gap-4; }
+  .parts-region { @apply flex w-[225px] max-w-full min-w-0 items-center gap-3; }
+  .parts-region select { @apply pr-10; }
+  .parts-region select:has(option[value=""]:checked) { @apply text-muted; }
+  .parts-region .car-select-wrap > svg { top: 20px; }
+  .parts-reset { @apply h-12 w-[200px] max-w-full rounded-lg px-4; }
   .parts-grid { @apply grid grid-cols-3 gap-x-10 gap-y-6; }
-  .part-card { @apply flex min-w-0 flex-col items-start rounded-xl border border-line bg-white p-7 wrap-anywhere; }
-  .part-badge { @apply rounded-full px-3 py-1 text-[13px] leading-4; }
-  .part-card h2 { @apply mt-4 text-[18px] leading-[22px] font-semibold; }
-  .part-price { @apply mt-auto pt-3 pb-3 text-[38px] leading-[1.2] font-semibold; }
-  .part-link { @apply flex min-h-11 w-full items-center justify-center rounded-lg border border-line px-3 text-[15px] font-semibold; }
-  a.part-link { @apply transition-colors hover:border-forest hover:bg-sage hover:text-forest; }
-  .parts-empty { @apply flex min-h-[380px] flex-col items-center justify-center gap-5 rounded-xl border border-line bg-white px-5 py-10 text-center; }
+  .part-card { @apply flex min-h-[317px] min-w-0 flex-col items-start gap-4 rounded-xl border border-line bg-white p-7 wrap-anywhere; }
+  .part-badge { @apply rounded-full px-2.5 py-[5px] text-[13px] leading-4; }
+  .part-card h2 { @apply text-xl leading-6 font-semibold; }
+  .part-price { @apply text-[40px] leading-[48px] font-semibold tracking-[-1px]; }
+  .part-link { @apply mt-auto flex min-h-12 w-full items-center justify-center rounded-lg border border-line px-6 text-[15px] leading-[18px] font-semibold transition-colors hover:border-forest hover:bg-sage hover:text-forest; }
 }
 
-@media (max-width: 1179px) {
-  .parts-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
+@media (min-width: 1360px) {
+  .app-topbar-parts { gap: 68px; }
+}
+@media (max-width: 1219px) {
+  .parts-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
   .parts-grid { gap: 20px; }
   .part-card { padding: 22px; }
 }
@@ -419,15 +435,21 @@
   .parts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 699px) {
+  .parts-toggle { display: flex; width: 100%; gap: 8px; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: 10px; background: white; font-size: 14px; font-weight: 600; color: var(--color-forest); overflow-wrap: anywhere; }
+  .parts-toggle[aria-expanded="false"] + div { display: none; }
+  .parts-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .parts-toggle[aria-expanded="true"] + div { margin-top: 8px; }
   .parts-search, .parts-filters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .parts-filters { padding: 16px; }
-  .parts-filters > div:nth-child(2) { min-height: 40px; }
-  .parts-filters .service-log-open { justify-self: start; }
-  .parts-empty { min-height: 340px; }
+  .parts-conditions { min-height: 40px; }
+  .parts-reset { width: auto; justify-self: start; padding-inline: 0; }
 }
 @media (max-width: 619px) {
   .parts-grid { grid-template-columns: minmax(0, 1fr); }
-  .part-price { font-size: 32px; }
+  .part-price { font-size: 32px; line-height: 1.2; }
+}
+@media (max-width: 479px) {
+  .parts-heading h1 { font-size: 28px; line-height: 34px; }
 }
 @media (max-width: 359px) {
   .app-navigation { gap: 3px; }

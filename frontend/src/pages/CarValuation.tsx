@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { Market } from '../lib/useMarketPrice'
 import { api, canCompare, errorMessage } from '../lib/api'
 import type { ApiCar, EstimateResult, ScenariosResult } from '../lib/api'
+import './mobile-estimate.css'
 
 const formatMoney = (value: number) => value.toLocaleString('ru-RU')
 
@@ -62,14 +63,14 @@ export function CarValuation({ market, car, problem, estimate, priceAsIs, onPric
   }
 
   return (
-    <>
+    <div className="valuation-page">
       <section aria-labelledby="valuation-title">
-        <p className="text-[13px] leading-4 text-muted">
+        <p className="valuation-breadcrumbs text-[13px] leading-4 text-muted">
           <Link to="/home" className="rounded hover:text-forest">Главная</Link> /{' '}
           <Link to="/problem" className="rounded hover:text-forest">Проблема</Link> /{' '}
           <Link to="/repair" className="rounded hover:text-forest">Результат</Link> / Оценка авто
         </p>
-        <h1 id="valuation-title" tabIndex={-1} className="home-title">Рыночная оценка автомобиля</h1>
+        <h1 id="valuation-title" tabIndex={-1} className="home-title">Рыночная оценка<span className="valuation-title-detail"> автомобиля</span></h1>
       </section>
 
       <div className="valuation-context">
@@ -77,10 +78,9 @@ export function CarValuation({ market, car, problem, estimate, priceAsIs, onPric
         <p>{car.brand} {car.model}, {car.year} • {problem} • Стоимость ремонта: <span className="whitespace-nowrap">~{formatMoney(repairCost)} ₽</span></p>
       </div>
 
-      <div className="valuation-content">
-        <form onSubmit={handleSubmit} noValidate className="valuation-form">
+      <form onSubmit={handleSubmit} noValidate className="valuation-content">
           <div className="valuation-form-card">
-            <p className="text-[13px] leading-4 font-semibold text-forest">ОЦЕНКА АВТОМОБИЛЯ</p>
+            <p className="valuation-form-kicker text-[13px] leading-4 font-semibold text-forest">ОЦЕНКА АВТОМОБИЛЯ</p>
             <h2 className="valuation-question"><label htmlFor="price-as-is">За сколько можно продать машину сейчас (с поломкой)?</label></h2>
             <div className="relative">
               <input
@@ -103,7 +103,7 @@ export function CarValuation({ market, car, problem, estimate, priceAsIs, onPric
               />
               <span aria-hidden="true" className="valuation-currency">₽</span>
             </div>
-            <div id="market-info" role="status" className="rounded-lg bg-sage p-4 text-sm leading-5 text-forest">
+            <div id="market-info" role="status" className="valuation-market-info rounded-lg bg-sage p-4 text-sm leading-5 text-forest">
               {market.status === 'ready' && <>
                 <p className="font-semibold">Средняя стоимость без поломки на Дром: {formatMoney(market.quote.price)} ₽</p>
                 <p className="mt-1">Медиана по объявлениям за {market.quote.year} год · {market.quote.samples} шт.
@@ -119,21 +119,24 @@ export function CarValuation({ market, car, problem, estimate, priceAsIs, onPric
             <p id="valuation-hint" className="text-sm leading-[1.45] text-muted">Укажите цену с учётом поломки. Для сравнения сценариев используем вашу сумму.</p>
             {showError && <p id="valuation-error" role="alert" className="text-xs leading-5 text-error">{digits ? 'Введите целую цену от 1 до 100 000 000 ₽.' : 'Укажите цену автомобиля.'}</p>}
           </div>
-          <button type="submit" disabled={!result} className="valuation-continue"><ArrowRight size={20} strokeWidth={1} aria-hidden="true" />{loading ? 'Рассчитываем…' : 'Сравнить сценарии'}</button>
-          <p className="text-[13px] leading-4 text-muted">Оценка помогает сравнить варианты. Реальная цена зависит от состояния и спроса.</p>
-        </form>
-
         <aside className="valuation-summary" aria-labelledby="valuation-after-title">
-          <p className="flex items-center gap-2.5 text-[13px] leading-4 font-medium text-forest"><ChartNoAxesCombined size={22} strokeWidth={1} className="shrink-0" aria-hidden="true" />Ориентир, не гарантия цены</p>
-          <h2 id="valuation-after-title" className="text-xl leading-[1.35] font-semibold">Цена после ремонта (оценка системы)</h2>
-          <p className="valuation-price">{priceAfterRepair === undefined ? '—' : `≈ ${formatMoney(priceAfterRepair)} ₽`}</p>
+          <p className="valuation-orientation flex items-center gap-2.5 text-[13px] leading-4 font-medium text-forest"><ChartNoAxesCombined size={22} strokeWidth={1} className="shrink-0" aria-hidden="true" />Ориентир, не гарантия цены</p>
+          <div className="valuation-result contents">
+            <h2 id="valuation-after-title" className="text-xl leading-[1.35] font-semibold">Цена после ремонта (оценка системы)</h2>
+            <p className="valuation-price">{priceAfterRepair === undefined ? '—' : `≈ ${formatMoney(priceAfterRepair)} ₽`}</p>
+          </div>
+          <p className="valuation-car-note hidden">{car.brand} {car.model}, {car.year} · {car.region}</p>
           <p className={`valuation-growth ${difference === null || difference < 0 ? 'text-muted' : ''}`} aria-live="polite">
             {difference !== null ? <>{difference < 0 ? 'Изменение' : 'Прирост'} стоимости: {difference > 0 ? '+' : ''}{formatMoney(difference)} ₽</> : loading ? 'Рассчитываем стоимость…' : 'Укажите цену для сравнения'}
           </p>
-          <hr className="border-0 border-t border-line" />
-          {error ? <div role="alert" className="text-sm leading-5 text-error"><p>{error}</p><button type="button" onClick={() => { setFailure(null); setAttempt(attempt + 1) }} className="mt-3 text-forest underline">Повторить</button></div> : <p className="text-[13px] leading-[1.45] text-muted">Ориентировочная цена с учётом ремонта. Окончательная сумма зависит от состояния автомобиля и спроса.</p>}
+          <hr className="valuation-orientation border-0 border-t border-line" />
+          {error ? <div role="alert" className="text-sm leading-5 text-error"><p>{error}</p><button type="button" onClick={() => { setFailure(null); setAttempt(attempt + 1) }} className="mt-3 text-forest underline">Повторить</button></div> : <p className="valuation-orientation text-[13px] leading-[1.45] text-muted">Ориентировочная цена с учётом ремонта. Окончательная сумма зависит от состояния автомобиля и спроса.</p>}
         </aside>
-      </div>
-    </>
+        <div className="valuation-form valuation-actions">
+          <button type="submit" disabled={!result} className="valuation-continue"><ArrowRight size={20} strokeWidth={1} aria-hidden="true" />{loading ? 'Рассчитываем…' : 'Сравнить сценарии'}</button>
+          <p className="valuation-action-note text-[13px] leading-4 text-muted">Оценка помогает сравнить варианты. Реальная цена зависит от состояния и спроса.</p>
+        </div>
+      </form>
+    </div>
   )
 }

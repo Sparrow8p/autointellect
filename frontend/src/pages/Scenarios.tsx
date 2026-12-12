@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Banknote, Bookmark, CarFront, Check, TrendingUp } from 'lucide-react'
+import { Banknote, Bookmark, CarFront, Check, ChevronDown, TrendingUp } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import type { ApiCar, HistoryItem, ScenariosResult } from '../lib/api'
+import './mobile-results.css'
 
 const formatMoney = (value: number) => value.toLocaleString('ru-RU')
 
@@ -49,14 +50,17 @@ export function Scenarios({ car, problem, result, onStartNew }: {
   ]
 
   return (
-    <>
+    <div className="scenarios-page">
       <section aria-labelledby="scenarios-title">
-        <p className="text-[13px] leading-4 text-muted">
+        <p className="scenario-breadcrumbs text-[13px] leading-4 text-muted">
           <Link to="/home" className="rounded hover:text-forest">Главная</Link> /{' '}
           <Link to="/problem" className="rounded hover:text-forest">Проблема</Link> /{' '}
           <Link to="/repair" className="rounded hover:text-forest">Результат</Link> / Сравнение сценариев
         </p>
-        <h1 id="scenarios-title" tabIndex={-1} className="home-title">Что выгоднее: чинить или продавать?</h1>
+        <h1 id="scenarios-title" tabIndex={-1} className="home-title">
+          <span className="scenario-title-desktop">Что выгоднее: чинить или продавать?</span>
+          <span className="scenario-title-mobile">Чинить или продавать?</span>
+        </h1>
       </section>
 
       <div className="scenarios-content">
@@ -73,8 +77,10 @@ export function Scenarios({ car, problem, result, onStartNew }: {
                 <Icon size={24} strokeWidth={1} aria-hidden="true" />
                 {recommended === id && <span className="scenario-badge"><Check size={14} strokeWidth={1} aria-hidden="true" />Рекомендуем</span>}
               </div>
-              <h2 id={`${id}-title`}>{title}</h2>
-              <p className="scenario-amount">{amount < 0 ? '−' : '+'} {formatMoney(Math.abs(amount))} ₽</p>
+              <div className="scenario-card-heading">
+                <h2 id={`${id}-title`}>{title}</h2>
+                <p className="scenario-amount">{amount < 0 ? '−' : '+'} {formatMoney(Math.abs(amount))} ₽</p>
+              </div>
               <p className="scenario-description">{text}</p>
             </article>
           ))}
@@ -89,7 +95,9 @@ export function Scenarios({ car, problem, result, onStartNew }: {
             </div>
           </div>
           <div className="min-w-0">
-            <button type="button" className="scenario-why" aria-expanded={expanded} aria-controls="scenario-math scenario-explanation" onClick={() => setExpanded(!expanded)}>Почему так?</button>
+            <button type="button" className="scenario-why" aria-expanded={expanded} aria-controls="scenario-math scenario-explanation" onClick={() => setExpanded(!expanded)}>
+              Почему так?<ChevronDown size={16} className="scenario-why-icon" aria-hidden="true" />
+            </button>
             <p id="scenario-explanation" className={expanded ? 'scenario-explanation' : 'hidden'}>
               Если продать сейчас, вы получите {formatMoney(priceNow)} ₽. Если вложить {formatMoney(repairCost)} ₽ в ремонт, ориентировочная цена продажи составит {formatMoney(priceAfterRepair)} ₽.
             </p>
@@ -102,6 +110,6 @@ export function Scenarios({ car, problem, result, onStartNew }: {
         </div>
         {error && <p role="alert" className="text-sm leading-5 text-error">{error}</p>}
       </div>
-    </>
+    </div>
   )
 }

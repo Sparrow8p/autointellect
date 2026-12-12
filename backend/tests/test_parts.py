@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.parts import Offer, normalize_oem, normalize_text, offer_key, parse_vin
+from app.services.parts import normalize_oem, normalize_text, parse_vin
 
 
 def test_normalize_oem_keeps_only_latin_letters_and_digits():
@@ -11,13 +11,6 @@ def test_normalize_oem_keeps_only_latin_letters_and_digits():
 
 def test_normalize_text_lowercases_cyrillic_and_collapses_spaces():
     assert normalize_text("  Колодки   ТОРМОЗНЫЕ ") == "колодки тормозные"
-
-
-def test_offer_key_prefers_url():
-    with_url = Offer("shop", "Фильтр", "A1", 100, "new", url="https://shop/1")
-    without_url = Offer("shop", "Фильтр", "A1", 100, "used", region="Москва")
-    assert offer_key(with_url) == "https://shop/1"
-    assert offer_key(without_url) == "A1|used|Москва"
 
 
 def test_vin_brand_by_prefix():

@@ -1,0 +1,172 @@
+.app-mobile-shortcut, .problem-mobile-car, .problem-tag-short { display: none; }
+
+@media (max-width: 639px) {
+  .app-mobile-flow {
+    --mobile-primary: #2c5f3f;
+    --mobile-canvas: #eee;
+    display: flex;
+    flex-direction: column;
+    background: var(--mobile-canvas);
+  }
+
+  .app-mobile-flow .app-shell {
+    width: calc(100% - clamp(32px, 15vw, 56px));
+  }
+
+  .app-mobile-flow .app-header {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app-mobile-flow .app-topbar {
+    gap: 8px;
+    padding-top: clamp(16px, 6vh, 44px);
+  }
+
+  .app-mobile-flow .app-topbar:not(.app-mobile-home) .app-navigation,
+  .app-mobile-flow .app-topbar:not(.app-mobile-home) .brand-title {
+    display: none;
+  }
+
+  .app-mobile-flow .app-header .brand-link {
+    width: auto;
+    min-width: 24px;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .app-mobile-flow .app-header .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--mobile-primary);
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .app-mobile-flow .app-header-actions { gap: 8px; }
+
+  .app-mobile-flow .app-header .back-button {
+    width: auto;
+    margin-right: auto;
+    gap: 4px;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .app-mobile-flow .back-button .back-button-label { display: inline; }
+
+  .app-mobile-flow .account-button { padding-inline: 4px; }
+  .app-mobile-flow .account-avatar { width: 32px; height: 32px; }
+
+  .app-mobile-flow .app-mobile-home .app-navigation {
+    height: 44px;
+    gap: 5px;
+  }
+
+  .app-mobile-flow .app-mobile-home .app-tab { font-size: clamp(10px, 3.2vw, 13px); }
+
+  .app-mobile-flow .app-mobile-shortcut {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 6px;
+    border-radius: 6px;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .app-mobile-flow .app-mobile-history {
+    padding-inline: 10px;
+    background: var(--mobile-primary);
+    color: white;
+  }
+
+  .app-mobile-flow .app-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    padding-top: 20px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
+  .app-mobile-flow .home-title { font-size: 22px; line-height: 1.2; font-weight: 700; }
+  .app-mobile-flow .home-add-car { min-height: 56px; padding: 8px 12px; border-color: var(--color-muted); }
+
+  .app-mobile-flow .problem-desktop-car,
+  .app-mobile-flow .problem-form .home-description,
+  .app-mobile-flow .home-aside { display: none; }
+
+  .app-mobile-flow .problem-mobile-car {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px dashed var(--color-muted);
+    border-radius: 10px;
+    color: var(--mobile-primary);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .app-mobile-flow .problem-mobile-car svg { flex-shrink: 0; }
+  .app-mobile-flow .problem-mobile-car strong { display: block; overflow-wrap: anywhere; }
+  .app-mobile-flow .problem-mobile-car span span { display: block; color: var(--color-muted); font-size: 12px; }
+  .app-mobile-flow .problem-heading .home-title { margin-top: 10px; }
+
+  .app-mobile-flow .home-content:has(.problem-form) {
+    display: flex;
+    align-items: stretch;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 8px;
+  }
+
+  .app-mobile-flow .problem-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .app-mobile-flow .home-problem-field {
+    display: flex;
+    min-height: 210px;
+    flex: 1;
+    margin-top: 0;
+  }
+
+  .app-mobile-flow .home-textarea { height: auto; min-height: 210px; padding: 12px 12px 34px; border-radius: 10px; font-size: 16px; }
+  .app-mobile-flow .home-problem-count { right: 12px; bottom: 10px; }
+  .app-mobile-flow .problem-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-mobile-flow .problem-suggestions { gap: 6px; margin-top: 8px; }
+  .app-mobile-flow .problem-tag-full { display: none; }
+  .app-mobile-flow .problem-tag-short { display: inline; }
+
+  .app-mobile-flow .problem-tag {
+    min-height: 32px;
+    padding-inline: 10px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .app-mobile-flow .home-calculate {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border-color: var(--mobile-primary);
+    background: var(--mobile-primary);
+  }
+
+  .app-mobile-flow .home-calculate:disabled { border-color: #dedede; background: #dedede; color: #555; opacity: 1; }
+  .app-mobile-flow .home-calculate svg { display: none; }
+  .app-mobile-flow .home-disclaimer { margin-top: 8px; font-size: 11px; line-height: 15px; }
+}

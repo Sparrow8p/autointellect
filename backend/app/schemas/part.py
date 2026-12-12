@@ -15,6 +15,7 @@ class PartRead(BaseModel):
     shop: str
     url: str | None
     collected_at: datetime
+    position: str = ""
 
 
 class VinResult(BaseModel):
@@ -23,6 +24,8 @@ class VinResult(BaseModel):
 
 
 class PartSearchResponse(BaseModel):
-    total: int  # всего найдено (без учёта limit и offset)
+    total: int  # после фильтрации первой страницы, до limit и offset
+    source_url: str | None = None
+    source_total: int = 0
     items: list[PartRead]
     vin: VinResult | None = None  # заполнено, если в запросе был VIN

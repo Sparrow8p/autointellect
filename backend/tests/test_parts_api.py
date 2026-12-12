@@ -1,308 +1,164 @@
-import pytest
-from sqlalchemy import func, select
+import json
+from urllib.parse import parse_qs, urlparse
 
-from app.models import Part
-from app.services.part_store import upsert_parts
-from app.services.parts import Offer
-from scripts import import_parts
+import pytest
+import requests
+
+from app.db.base import Base
+from app.services import bibinet_live as live
 
 URL = "/api/parts"
-LADA_VIN = "XTA210930Y2765432"  # начало XTA — Lada (ВАЗ)
-UNKNOWN_VIN = "Z94CT41DBGR123456"  # марку определить нельзя
 
-HEADER = "shop,name,oem,price,condition,brand,manufacturer,region,url\n"
+
+def page(params, price=3500):
+    item = {
+        "part_class": "new_part",
+        "part_title": "Генератор Toyota Camry",
+        "url_part": "/new_part/moskva/invnn-1",
+        "branch_id": 1,
+        "price": price,
+        "sp_name": "Denso",
+        "oem_code": "AB-102",
+    }
+    second = dict(
+        item,
+        price=1500,
+        part_class="used_part",
+        url_part="/part/samara/invnn-2",
+        branch_id=2,
+        oem_code=None,
+    )
+    data = {
+        "search": {"params": params},
+        "result_search": {
+            "count": 200,
+            "data": [item, item, second, dict(item, price=0)],
+            "company": {"1": {"city": {"name": "Москва"}}, "2": {"city": {"name": "Самара"}}},
+        },
+    }
+    return "window.page_data=" + json.dumps(data)
 
 
 @pytest.fixture()
-def parts(session_factory):
-    offers = [
-        Offer(
-            "euroauto",
-            "Колодки тормозные передние",
-            "04465-02220",
-            2_500,
-            "new",
-            brand="Toyota",
-            manufacturer="Toyota",
-            region="Москва",
-            url="https://shop/1",
-        ),
-        Offer(
-            "euroauto",
-            "Колодки тормозные передние",
-            "04465-02220",
-            1_200,
-            "used",
-            brand="Toyota",
-            region="Свердловская область",
-            url="https://shop/2",
-        ),
-        Offer(
-            "bibinet",
-            "Масляный фильтр",
-            "W 712/75",
-            600,
-            "new",
-            manufacturer="Mann",
-            region="Москва",
-            url="https://shop/3",
-        ),  # универсальный
-        Offer(
-            "bibinet",
-            "Масляный фильтр 2105",
-            "2105-1012005",
-            300,
-            "new",
-            brand="Lada (ВАЗ)",
-            region="Москва",
-            url="https://shop/4",
-        ),
-        Offer(
-            "bibinet",
-            "Масло моторное 5W-30, скидка 5%",
-            "OIL5W30",
-            3_000,
-            "new",
-            url="https://shop/5",
-        ),
-    ]
-    with session_factory() as db:
-        upsert_parts(db, offers)
+def upstream(monkeypatch):
+    urls = []
+
+    def fetch(_session, url):
+        urls.append(url)
+        desc = parse_qs(urlparse(url).query).get("desc", [""])[0]
+        if desc:
+            return page({"desc": desc}, 3500 + len(urls))
+        return page({"mark": 50, "model": 2274, "oem_code": "2630035505"})
+
+    monkeypatch.setattr(live.client, "_fetch", fetch)
+    return urls
 
 
-def search(client, headers, **params):
-    response = client.get(URL, params=params, headers=headers)
-    assert response.status_code == 200, response.text
-    return response.json()
+def test_new_search_always_fetches_current_page(client, auth_headers, upstream):
+    assert "parts" not in Base.metadata.tables
+    params = {"q": "генератор", "brand": "Toyota", "model": "Camry", "sort": "relevance"}
+    for price in (3501, 3502):
+        response = client.get(URL, headers=auth_headers, params=params)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        data = response.json()
+        assert data["total"] == 2 and data["source_total"] == 200
+        assert data["items"][0]["price"] == price
+        assert data["items"][0]["oem"] == "AB-102"
+        assert data["items"][1]["oem"] == ""
+        assert data["source_url"] == upstream[-1]
+    assert len(upstream) == 2
+    assert parse_qs(urlparse(upstream[0]).query) == {"desc": ["генератор Toyota Camry"]}
 
 
-def names(body):
-    return [item["name"] for item in body["items"]]
+@pytest.mark.parametrize("key", ["q", "oem"])
+def test_number_and_vehicle(client, auth_headers, upstream, key):
+    params = {key: "26300-35505", "brand": "Hyundai", "model": "Solaris"}
+    result = client.get(URL, params=params, headers=auth_headers).json()
+    assert result["total"] == 2
+    assert upstream == ["https://bibinet.ru/part/all/hyundai/solaris/all/oem/2630035505/"]
 
 
-def test_search_by_oem_ignores_case_and_separators(client, auth_headers, parts):
-    for oem in ("04465-02220", "0446502220", "04465 02220"):
-        body = search(client, auth_headers, oem=oem)
-        assert body["total"] == 2
-    assert search(client, auth_headers, oem="w712/75")["total"] == 1
+def test_vin_stays_local(client, auth_headers, upstream):
+    vin = "JTDBT923171000000"
+    data = client.get(URL, params={"vin": vin, "q": "левая фара"}, headers=auth_headers).json()
+    assert data["vin"]["brand"] == "Toyota"
+    assert parse_qs(urlparse(upstream[0]).query) == {"desc": ["левая фара Toyota"]}
+    assert vin not in data["source_url"]
 
 
-def test_search_by_name_is_case_insensitive_for_cyrillic(client, auth_headers, parts):
-    assert search(client, auth_headers, q="КОЛОДКИ")["total"] == 2
-    assert search(client, auth_headers, q="фильтр")["total"] == 2
-    assert search(client, auth_headers, q="нет такой детали")["total"] == 0
+def test_filters_pagination_and_stable_ids(client, auth_headers, upstream):
+    def search(**kwargs):
+        return client.get(URL, headers=auth_headers, params={"q": "генератор", **kwargs}).json()
 
-
-def test_percent_in_query_is_literal(client, auth_headers, parts):
-    body = search(client, auth_headers, q="5%")
-    assert names(body) == ["Масло моторное 5W-30, скидка 5%"]
-
-
-def test_price_filter_is_inclusive(client, auth_headers, parts):
-    body = search(client, auth_headers, min_price=600, max_price=2_500)
-    assert sorted(item["price"] for item in body["items"]) == [600, 1_200, 2_500]
-
-
-def test_condition_filter(client, auth_headers, parts):
-    used = search(client, auth_headers, condition="used")
-    assert [item["price"] for item in used["items"]] == [1_200]
-    assert search(client, auth_headers, condition="new")["total"] == 4
-
-
-def test_region_filter(client, auth_headers, parts):
-    body = search(client, auth_headers, region="Свердловская область")
-    assert [item["price"] for item in body["items"]] == [1_200]
-    assert search(client, auth_headers, region="Москва")["total"] == 3
-
-
-def test_filters_combine(client, auth_headers, parts):
-    body = search(client, auth_headers, q="колодки", condition="new", region="Москва")
-    assert [item["price"] for item in body["items"]] == [2_500]
-
-
-def test_vin_filters_by_brand_and_keeps_universal_parts(client, auth_headers, parts):
-    body = search(client, auth_headers, vin=LADA_VIN, q="фильтр")
-    assert sorted(item["price"] for item in body["items"]) == [300, 600]  # Lada + универсальный
-    assert body["vin"] == {"vin": LADA_VIN, "brand": "Lada (ВАЗ)"}
-    # детали Toyota под Lada не показываются
-    assert search(client, auth_headers, vin=LADA_VIN, q="колодки")["total"] == 0
-
-
-def test_unknown_vin_brand_does_not_filter(client, auth_headers, parts):
-    body = search(client, auth_headers, vin=UNKNOWN_VIN)
-    assert body["vin"] == {"vin": UNKNOWN_VIN, "brand": None}
-    assert body["total"] == 5
-
-
-def test_sort_and_pagination(client, auth_headers, parts):
-    ascending = search(client, auth_headers, sort="price_asc")
-    assert [i["price"] for i in ascending["items"]] == [300, 600, 1_200, 2_500, 3_000]
-    descending = search(client, auth_headers, sort="price_desc", limit=2, offset=1)
-    assert [i["price"] for i in descending["items"]] == [2_500, 1_200]
-    assert descending["total"] == 5  # total не зависит от limit и offset
-
-
-def test_item_fields(client, auth_headers, parts):
-    item = search(client, auth_headers, oem="04465-02220", condition="new")["items"][0]
-    assert item["oem"] == "0446502220"
-    assert (item["brand"], item["shop"], item["condition"]) == ("Toyota", "euroauto", "new")
-    assert (item["region"], item["url"], item["price"]) == ("Москва", "https://shop/1", 2_500)
-
-
-def test_card_has_all_fields_for_the_frontend(client, auth_headers, parts):
-    # Контракт для карточки запчасти: название, цена, магазин, город (в поле region) и ссылка.
-    item = search(client, auth_headers, oem="04465-02220", condition="new")["items"][0]
-    assert set(item) == {
-        "id",
-        "brand",
-        "name",
-        "oem",
-        "manufacturer",
-        "price",
-        "condition",
-        "region",
-        "shop",
-        "url",
-        "collected_at",
-    }
-    assert item["name"] == "Колодки тормозные передние"
-    assert isinstance(item["price"], int)
-    assert search(client, auth_headers)["total"] == 5
-    assert set(search(client, auth_headers)) == {"total", "items", "vin"}
-
-
-def test_vin_and_oem_work_together(client, auth_headers, parts):
-    # Деталь Lada по номеру находится под VIN Lada, а деталь Toyota под ним — нет.
-    assert search(client, auth_headers, vin=LADA_VIN, oem="2105-1012005")["total"] == 1
-    assert search(client, auth_headers, vin=LADA_VIN, oem="04465-02220")["total"] == 0
-
-
-def test_price_and_condition_filters_together(client, auth_headers, parts):
-    body = search(client, auth_headers, min_price=500, max_price=2_500, condition="new")
-    assert sorted(item["price"] for item in body["items"]) == [600, 2_500]
-    assert search(client, auth_headers, condition="used", min_price=2_000)["total"] == 0
-
-
-def test_requires_token(client):
-    assert client.get(URL).status_code == 401
+    data = search(offset=1, limit=1)
+    assert data["total"] == 2 and len(data["items"]) == 1
+    assert data["items"][0]["region"] == "Москва"
+    assert search(sort="price_desc")["items"][0]["id"] == data["items"][0]["id"]
+    result = search(
+        min_price=1200, max_price=2000, region="самара", condition="used", manufacturer="denso"
+    )
+    assert result["total"] == 1
+    assert result["items"][0]["price"] == 1500
+    assert search(condition="new", region="Самара")["total"] == 0
 
 
 @pytest.mark.parametrize(
     "params",
     [
-        {"vin": "XTA21093"},  # неверный VIN
-        {"vin": "XTA210930Y276543I"},  # буква I
-        {"min_price": 100, "max_price": 50},
-        {"oem": "---"},  # после очистки пусто
-        {"condition": "broken"},
-        {"limit": 0},
-        {"limit": 101},
-        {"offset": -1},
-        {"min_price": -1},
+        {},
+        {"q": "   "},
+        {"region": "Москва"},
+        {"oem": "---"},
+        {"vin": "invalid"},
+        {"vin": "Z94CT41DBGR123456"},
+        {"q": "генератор JTDBT923171000000"},
+        {"q": "фара", "min_price": 500, "max_price": 100},
+        {"oem": "12345", "brand": "../"},
+        {"q": "фара", "limit": 101},
+        {"q": "фара", "condition": "bad"},
     ],
 )
-def test_invalid_query_is_rejected(client, auth_headers, params):
+def test_invalid_search_does_not_contact_site(client, auth_headers, upstream, params):
     assert client.get(URL, params=params, headers=auth_headers).status_code == 422
+    assert not upstream
 
 
-# --- сохранение предложений ---
+def test_model_and_manufacturer_are_search_terms(client, auth_headers, upstream):
+    params = {"model": "RAV4", "manufacturer": "Denso"}
+    assert client.get(URL, headers=auth_headers, params=params).status_code == 200
+    assert parse_qs(urlparse(upstream[0]).query) == {"desc": ["Denso RAV4"]}
 
 
-def test_upsert_updates_same_offer(session_factory):
-    offer = Offer("shop", "Фильтр", "A1", 100, "new", url="https://shop/1")
-    newer = Offer("shop", "Фильтр воздушный", "A1", 90, "new", url="https://shop/1")
-    with session_factory() as db:
-        upsert_parts(db, [offer])
-        upsert_parts(db, [newer])
-        assert db.scalar(select(func.count()).select_from(Part)) == 1
-        part = db.scalar(select(Part))
-        assert (part.name, int(part.price), part.name_lower) == (
-            "Фильтр воздушный",
-            90,
-            "фильтр воздушный",
-        )
-
-
-def test_same_oem_in_different_shops_is_kept_separately(session_factory):
-    with session_factory() as db:
-        upsert_parts(db, [Offer("a", "Деталь", "X1", 100, "new")])
-        upsert_parts(db, [Offer("b", "Деталь", "X1", 110, "new")])
-        assert db.scalar(select(func.count()).select_from(Part)) == 2
-
-
-# --- импорт из CSV ---
-
-
-def write_csv(tmp_path, *lines):
-    path = tmp_path / "parts.csv"
-    path.write_text(HEADER + "\n".join(lines) + "\n", encoding="utf-8")
-    return path
-
-
-def test_import_reads_valid_rows(tmp_path):
-    path = write_csv(
-        tmp_path,
-        "euroauto,Колодки,04465-02220,2500,NEW,Toyota,Toyota,Москва,https://shop/1",
-        "bibinet,Фильтр,W 712/75,600,used,,Mann,,",
-    )
-    first, second = import_parts.read_offers(path)
-    assert (first.oem, first.price, first.condition, first.brand) == (
-        "0446502220",
-        2500,
-        "new",
-        "Toyota",
-    )
-    assert (second.oem, second.brand, second.region, second.url) == ("W71275", None, None, None)
+def test_requires_auth(client, upstream):
+    assert client.get(URL, params={"q": "генератор"}).status_code == 401
+    assert not upstream
 
 
 @pytest.mark.parametrize(
-    "line",
+    "error,code",
     [
-        "euroauto,Колодки,04465,abc,new,,,,",  # цена не число
-        "euroauto,Колодки,04465,0,new,,,,",  # цена ноль
-        "euroauto,Колодки,04465,100,broken,,,,",  # неверное состояние
-        "euroauto,,04465,100,new,,,,",  # нет названия
-        "euroauto,Колодки,---,100,new,,,,",  # номер пуст после очистки
-        ",Колодки,04465,100,new,,,,",  # нет магазина
+        (live.Unavailable(), 503),
+        (requests.Timeout(), 504),
+        (requests.ConnectionError(), 502),
+        (live.PageFormatError(), 502),
     ],
 )
-def test_import_rejects_bad_rows(tmp_path, line):
-    with pytest.raises(SystemExit):
-        import_parts.read_offers(write_csv(tmp_path, line))
+def test_upstream_errors_are_not_empty_searches(client, auth_headers, monkeypatch, error, code):
+    def fail(_query):
+        raise error
+
+    monkeypatch.setattr(live.client, "search", fail)
+    assert client.get(URL, params={"q": "фара"}, headers=auth_headers).status_code == code
 
 
-def test_import_is_checked_fully_before_saving(tmp_path, session_factory, monkeypatch):
-    monkeypatch.setattr(import_parts, "SessionLocal", session_factory)
-    path = write_csv(
-        tmp_path,
-        "euroauto,Колодки,04465,2500,new,,,,",
-        "euroauto,Фильтр,A1,abc,new,,,,",  # ошибка во второй строке
-    )
-    monkeypatch.setattr("sys.argv", ["import_parts", str(path)])
-    with pytest.raises(SystemExit):
-        import_parts.main()
-    with session_factory() as db:
-        assert db.scalar(select(func.count()).select_from(Part)) == 0
-
-
-def test_import_saves_rows(tmp_path, session_factory, monkeypatch):
-    monkeypatch.setattr(import_parts, "SessionLocal", session_factory)
-    path = write_csv(tmp_path, "euroauto,Колодки,04465-02220,2500,new,Toyota,,Москва,")
-    monkeypatch.setattr("sys.argv", ["import_parts", str(path)])
-    assert import_parts.main() == 0
-    with session_factory() as db:
-        part = db.scalar(select(Part))
-    assert (part.shop, part.oem, int(part.price), part.region) == (
-        "euroauto",
-        "0446502220",
-        2500,
-        "Москва",
-    )
-
-
-def test_offer_regions_require_login_and_return_distinct_locations(client, auth_headers, parts):
-    assert client.get(URL + "/regions").status_code == 401
-    assert client.get(URL + "/regions", headers=auth_headers).json() == [
-        "Москва",
-        "Свердловская область",
-    ]
+def test_no_hits_and_catalog_fallback(monkeypatch):
+    query = live.Search(text="xyz")
+    for html in (
+        page({}),
+        page({"desc": "другое"}),
+        None,
+        'window.page_data={"search":{"params":{"desc":"xyz"}},"result_search":{"count":0}}',
+    ):
+        monkeypatch.setattr(live.client, "_fetch", lambda *_, body=html: body)
+        assert live.client.search(query).offers == []

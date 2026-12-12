@@ -6,6 +6,7 @@ import { api, errorMessage } from '../lib/api'
 import type { ApiCar, ReferenceItem } from '../lib/api'
 import { matchesProfile, saveCarProfile } from '../lib/carProfileStorage'
 import type { CarProfileDraft } from '../types/carProfile'
+import './mobile-forms.css'
 
 type FieldName = Exclude<keyof CarProfileDraft, 'saveToProfile'>
 type FieldErrors = Partial<Record<FieldName, string>>
@@ -154,7 +155,7 @@ export function CarProfile({ userId, initialDraft, onSaved }: {
 
   return (
     <>
-      <section aria-labelledby="car-title">
+      <section className="car-heading" aria-labelledby="car-title">
         <p className="text-[13px] leading-4 text-muted">
           <Link to="/home" className="rounded hover:text-forest">Главная</Link>
           {fromServiceRecords && <> / <Link to="/service-records" className="rounded hover:text-forest">Журнал обслуживания</Link></>}
@@ -170,7 +171,7 @@ export function CarProfile({ userId, initialDraft, onSaved }: {
           {catalogError && <div role="alert" className="car-submit-error">{catalogError} <button type="button" disabled={submitting} onClick={() => setCatalogAttempt((attempt) => attempt + 1)} className="rounded underline">Повторить загрузку</button></div>}
 
           <div className="car-form-card">
-            <div className="car-field-row">
+            <div className="car-field-row car-make-model">
               <div className="car-field">
                 <label htmlFor="car-brand">Марка</label>
                 <div className="car-select-wrap">
@@ -238,7 +239,7 @@ export function CarProfile({ userId, initialDraft, onSaved }: {
 
           {Object.values(errors).some(Boolean) && <p role="alert" className="car-submit-error">Проверьте отмеченные поля.</p>}
           {requestError && <p role="alert" className="car-submit-error">{requestError}</p>}
-          <div className="flex flex-wrap gap-3">
+          <div className="car-submit-actions flex flex-wrap gap-3">
             {!fromServiceRecords && <button type="submit" value="calculate" disabled={busy} className="car-continue disabled:opacity-50">
               {submitting ? 'Сохраняем…' : 'Сохранить и описать проблему'}
             </button>}

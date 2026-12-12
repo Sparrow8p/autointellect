@@ -6,6 +6,7 @@ import { BackButton } from '../components/BackButton'
 import { Brand } from '../components/Brand'
 import { api, errorMessage } from '../lib/api'
 import { sections } from '../routes'
+import './mobile-forms.css'
 
 function AppleIcon() {
   return (
@@ -111,7 +112,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: (token: string) =>
           </section>
 
           <section id="login-form" className="login-card" aria-labelledby="login-title">
-            <h1 id="login-title" tabIndex={-1} className="login-title">{register ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
+            <h1 id="login-title" tabIndex={-1} className={`login-title${register ? ' login-title-register' : ''}`}>{register ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
             <p className="login-subtitle">Сохраняйте расчёты и возвращайтесь к ним</p>
 
             <form onSubmit={handleSubmit} noValidate className="login-form">
@@ -139,19 +140,19 @@ export function Login({ onAuthenticated }: { onAuthenticated: (token: string) =>
               <input id="password" type="password" placeholder={register ? 'Пароль — минимум 8 символов' : 'Пароль'} autoComplete={register ? 'new-password' : 'current-password'} required maxLength={128} disabled={pending} value={password} onChange={(event) => { setPassword(event.target.value); setError('') }} className="login-input mt-3 pl-4" />
               {error && <p id="identifier-error" role="alert" className="mt-2 text-xs leading-5 text-error">{error}</p>}
               <button type="submit" disabled={pending} className="login-continue disabled:opacity-50">{pending ? 'Подождите…' : register ? 'Зарегистрироваться' : 'Продолжить'}</button>
-              <button type="button" disabled={pending} onClick={() => { setRegister(!register); setError(''); setNotice('') }} className="mt-4 text-sm text-forest hover:underline">{register ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}</button>
+              <button type="button" disabled={pending} onClick={() => { setRegister(!register); setError(''); setNotice('') }} className="login-switch mt-4 text-sm text-forest hover:underline">{register ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}</button>
             </form>
 
             <div className="login-divider" aria-hidden="true"><span />или<span /></div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="login-social-options grid grid-cols-2 gap-4">
               <button type="button" onClick={() => showProviderNotice('Яндекс')} className="login-social">
-                <span aria-hidden="true" className="text-[24px] font-semibold leading-none text-[#fc3f3f]">Я</span> Яндекс
+                <span aria-hidden="true" className="login-yandex-mark text-[24px] font-semibold leading-none text-[#fc3f3f]">Я</span> Яндекс
               </button>
               <button type="button" onClick={() => showProviderNotice('Apple')} className="login-social"><AppleIcon /> Apple</button>
             </div>
 
             <p className="login-terms">Нажимая «Продолжить», вы соглашаетесь с Условиями и Политикой конфиденциальности</p>
-            {notice && <p role="status" aria-live="polite" className="mt-3 text-xs leading-5 text-muted">{notice}</p>}
+            {notice && <p role="status" aria-live="polite" className="login-notice mt-3 text-xs leading-5 text-muted">{notice}</p>}
           </section>
         </main>
       </div>

@@ -1,9 +1,10 @@
 import { closeOnBackdrop } from '../lib/dialog'
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardList, Plus, Search, X } from 'lucide-react'
+import { ChevronRight, ClipboardList, Plus, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import type { HistoryItem } from '../lib/api'
+import './mobile-results.css'
 
 const pageSize = 100
 const moneyFormatter = new Intl.NumberFormat('ru-RU')
@@ -94,15 +95,15 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
   const selectedDetails = selected ? itemDetails(selected) : null
 
   return (
-    <>
+    <div className="history-page">
       <section aria-labelledby="history-title">
-        <p className="text-[13px] leading-4 text-muted">Ваши сохранённые решения</p>
+        <p className="history-caption text-[13px] leading-4 text-muted">Ваши сохранённые решения</p>
         <h1 id="history-title" tabIndex={-1} className="home-title">История расчётов</h1>
       </section>
 
       <div className="history-content">
         <div className="history-toolbar">
-          <p className="text-sm leading-[17px] text-muted">Сохранённые расчёты</p>
+          <p className="history-caption text-sm leading-[17px] text-muted">Сохранённые расчёты</p>
           <div className="history-tools">
             <div className="history-search">
               <Search size={20} strokeWidth={1} aria-hidden="true" />
@@ -147,7 +148,9 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
                     </td>
                     <td data-label="Действия">
                       <div className="history-row-actions">
-                        <button type="button" onClick={() => setSelected(item)} aria-label={'Открыть расчёт: ' + item.carLabel + ', ' + item.date} className="history-open">Открыть</button>
+                        <button type="button" onClick={() => setSelected(item)} aria-label={'Открыть расчёт: ' + item.carLabel + ', ' + item.date} className="history-open">
+                          <span className="history-open-label">Открыть</span><ChevronRight size={20} className="history-open-icon" aria-hidden="true" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -172,6 +175,7 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
           <button type="button" onClick={loadNextPage} disabled={loading} className="repair-action repair-action-secondary disabled:cursor-wait disabled:opacity-50">{loading ? 'Загружаем…' : 'Загрузить ещё'}</button>
           {query && <p className="text-xs leading-5 text-muted">Поиск выполняется среди загруженных расчётов.</p>}
         </div>}
+        {!isEmpty && <Link to="/home" onClick={onStartNew} className="history-new history-new-mobile">Новый расчёт</Link>}
       </div>
 
       <dialog
@@ -197,6 +201,6 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
           <button type="button" onClick={() => dialog.current?.close()} className="repair-action repair-action-primary mt-6 w-full">Закрыть</button>
         </>}
       </dialog>
-    </>
+    </div>
   )
 }

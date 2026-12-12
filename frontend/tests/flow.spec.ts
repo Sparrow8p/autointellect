@@ -226,34 +226,45 @@ test('market lookup overlaps the estimate and never replaces the damaged price',
 test('PDF is requested for the selected vehicle with authentication and can be retried', async ({ page }) => {
   const state = await setup(page)
   state.cars = [car, { ...car, id: 12, model: 'Creta' }]
+  let releaseReport!: () => void
+  const reportReady = new Promise<void>((resolve) => { releaseReport = resolve })
   let calls = 0
   await page.route('**/api/service-records/report?*', async (route) => {
     expect(route.request().headers().authorization).toBe('Bearer test-1')
     expect(new URL(route.request().url()).searchParams.get('car_id')).toBe(String(car.id))
     if (++calls === 1) return route.fulfill({ status: 503 })
+    await reportReady
     return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7' })
   })
   await login(page)
   await page.click('.app-navigation [href="/service-records"]')
   await page.selectOption('#service-log-car', String(car.id))
-  const button = page.getByRole('button', { name: 'Скачать PDF' })
+  const button = page.getByRole('button', { name: 'Скачать PDF-отчёт', exact: true })
   await button.click()
   await expect(page.getByRole('alert')).toBeVisible()
   const file = page.waitForEvent('download')
-  await button.click()
+  try {
+    await button.click()
+    await expect(page.getByRole('button', { name: 'Формируем отчёт…' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Посмотреть отчёт' })).toBeDisabled()
+  } finally {
+    releaseReport()
+  }
   expect((await file).suggestedFilename()).toBe('service-report-8.pdf')
+  await expect(button).toBeEnabled()
+  expect(calls).toBe(2)
 })
 
-test('parts search sends OEM, VIN, text, filters and displays offers and an empty state', async ({ page }) => {
-  await setup(page)
-  const offer = { id: 77, oem: '58101-2SA00', name: 'Передние тормозные колодки', condition: 'new', price: 5200, region: 'Москва', url: 'https://example.org/offer' }
+test('parts load on submit only, with local filters and fresh repeated searches', async ({ page, isMobile }) => {
+  const state = await setup(page)
+  state.cars = [car]
+  const offer = { id: 77, oem: '58101-2SA00', name: 'Передние тормозные колодки', condition: 'new', price: 5200, region: 'Москва', url: 'https://bibinet.ru/part/moskva/invnn-1' }
   const queries: URLSearchParams[] = []
-  await page.route('**/api/parts/regions', (route) => route.fulfill({ json: ['Москва'] }))
   await page.route('**/api/parts?*', (route) => {
     const params = new URL(route.request().url()).searchParams
     queries.push(params)
-    const items = params.get('q') === 'пусто' ? [] : [offer]
-    return route.fulfill({ json: { items, total: items.length } })
+    const items = params.get('q') === 'пусто' ? [] : [offer, { ...offer, id: 78, condition: 'used', price: 1300, region: 'Самара' }]
+    return route.fulfill({ json: { items, total: items.length, source_url: 'https://bibinet.ru/part/', source_total: 82 } })
   })
   await login(page)
   await page.click('.app-navigation [href="/parts"]')
@@ -262,24 +273,55 @@ test('parts search sends OEM, VIN, text, filters and displays offers and an empt
     await search.fill(value)
     await search.press('Enter')
   }
-  await expect(page.locator('.part-card')).toContainText('5 200 ₽')
-  await expect(page.locator('.part-link')).toHaveAttribute('href', offer.url)
+  await expect(page.getByText('Быстрый поиск')).toBeVisible()
+  expect(queries).toHaveLength(0)
+  await page.getByLabel('Автомобиль из гаража').selectOption('8')
   await find('58101-2SA00')
-  await expect.poll(() => queries.at(-1)?.get('oem')).toBe('58101-2SA00')
+  await expect(page.locator('.part-card').first()).toContainText('5 200 ₽')
+  await expect(page.locator('.part-link').first()).toHaveAttribute('href', offer.url)
+  expect(Object.fromEntries(queries[0])).toMatchObject({ oem: '58101-2SA00', brand: 'Hyundai', model: 'Solaris' })
+  if (isMobile) await page.getByRole('button', { name: 'Фильтры', exact: true }).click()
   await page.getByLabel('Цена от').fill('1200')
   await page.getByLabel('Цена до').fill('900')
   await expect(page.getByRole('alert')).toContainText('не должна превышать')
   await page.getByLabel('Цена до').fill('9500')
   await page.getByLabel('Новая').check()
-  await page.locator('.parts-filters select').selectOption('Москва')
-  await expect.poll(() => queries.at(-1)?.get('region')).toBe('Москва')
-  expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ condition: 'new', min_price: '1200', max_price: '9500' })
-  await page.locator('.parts-filters button').click()
+  await expect(page.locator('.part-card')).toHaveCount(1)
+  await page.locator('.parts-filters select').selectOption('Самара')
+  await expect(page.getByText('Ничего не найдено')).toBeVisible()
+  await page.locator('.parts-empty button').click()
+  await page.getByLabel('Сортировка').selectOption('asc')
+  await expect(page.locator('.part-card').first()).toContainText('1 300 ₽')
+  expect(queries).toHaveLength(1)
+  await search.press('Enter')
+  await expect.poll(() => queries.length).toBe(2)
+  await expect(page.locator('.part-card')).toHaveCount(2)
+  if (isMobile) await page.locator('[aria-controls="parts-car"]').click()
+  await page.getByRole('button', { name: 'Очистить', exact: true }).click()
   await find('XTA210930Y2765432')
   await expect.poll(() => queries.at(-1)?.get('vin')).toBe('XTA210930Y2765432')
   await find('пусто')
   await expect(page.getByText('Ничего не найдено')).toBeVisible()
   await page.locator('.parts-empty button').click()
   await expect(search).toHaveValue('')
+  await page.getByRole('button', { name: 'Генератор' }).click()
+  await expect.poll(() => queries.at(-1)?.get('q')).toBe('Генератор')
+})
+
+test('parts source failure offers a retry and clears stale offers on input', async ({ page }) => {
+  await setup(page)
+  let calls = 0
+  await page.route('**/api/parts?*', (route) => {
+    if (++calls === 1) return route.fulfill({ status: 503, json: { detail: 'Бибинет временно недоступен.' } })
+    return route.fulfill({ json: { items: [{ id: 33, price: 900, condition: 'new', name: 'Фара' }] } })
+  })
+  await login(page)
+  await page.click('.app-navigation [href="/parts"]')
+  await page.getByRole('button', { name: 'Левая фара' }).click()
+  await expect(page.getByRole('alert')).toContainText('Бибинет временно недоступен')
+  await page.getByRole('button', { name: 'Повторить' }).click()
   await expect(page.locator('.part-card')).toBeVisible()
+  await page.getByRole('searchbox').fill('правая фара')
+  await expect(page.locator('.part-card')).toHaveCount(0)
+  expect(calls).toBe(2)
 })
