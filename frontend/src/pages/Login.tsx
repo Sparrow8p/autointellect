@@ -51,8 +51,14 @@ export function Login({ onAuthenticated }: { onAuthenticated: (token: string) =>
     request.current = controller
     try {
       const body = { email: value, password }
-      if (register) await api('/auth/register', { method: 'POST', body, signal: controller.signal })
+      if (register) {
+        await api('/auth/register', { method: 'POST', body, signal: controller.signal })
+        if (controller.signal.aborted) return
+        setRegister(false)
+        setNotice('Аккаунт создан. Если автоматический вход не удался, войдите с этим паролем.')
+      }
       const result = await api<{ access_token: string }>('/auth/login', { method: 'POST', body, signal: controller.signal })
+      if (controller.signal.aborted) return
       onAuthenticated(result.access_token)
       const from: unknown = location.state?.from
       const destination = typeof from === 'string' && sections.some((section) => section.path === from) ? from : '/home'

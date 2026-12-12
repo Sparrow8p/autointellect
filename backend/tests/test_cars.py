@@ -89,3 +89,16 @@ def test_invalid_car_is_rejected(client, auth_headers, override):
 def test_missing_field_is_rejected(client, auth_headers):
     payload = {k: v for k, v in CAR.items() if k != "region"}
     assert client.post("/api/cars", json=payload, headers=auth_headers).status_code == 422
+
+
+def test_repeat_save_reuses_only_same_owner_and_car(client, auth_headers, other_auth_headers):
+    def save(headers, **changes):
+        return client.post(
+            "/api/cars?reuse_existing=true", json={**CAR, **changes}, headers=headers
+        ).json()["id"]
+
+    first = save(auth_headers)
+    assert save(auth_headers, brand="  Hyundai ") == first
+    assert save(other_auth_headers) != first
+    assert save(auth_headers, model="Creta") != first
+    assert len(client.get("/api/cars", headers=auth_headers).json()) == 2

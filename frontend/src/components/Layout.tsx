@@ -1,35 +1,70 @@
-import { useRef, useState } from 'react'
-import { ChevronDown, LogIn, X } from 'lucide-react'
+import { closeOnBackdrop } from '../lib/dialog'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, LogOut, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { sections } from '../routes'
 import { BackButton } from './BackButton'
 import { Brand } from './Brand'
 import type { ApiUser } from '../lib/api'
 
-export function Layout({ user, onLogout }: { user: ApiUser | null; onLogout: () => void }) {
+export function Layout({ user, onLogout, canDescribe, canReview, canValue, canViewScenarios }: {
+  user: ApiUser
+  onLogout: () => void
+  canDescribe: boolean
+  canReview: boolean
+  canValue: boolean
+  canViewScenarios: boolean
+}) {
+  const account = useRef<HTMLDivElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  function isAvailable(path: string) {
+    if (path === '/problem') return canDescribe
+    if (path === '/repair') return canReview
+    if (path === '/valuation') return canValue
+    if (path === '/scenarios') return canViewScenarios
+    return true
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
-  const isServiceLog = pathname === '/service-records'
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOutside(event: Event) {
+      if (event.target instanceof Node && !account.current?.contains(event.target)) setMenuOpen(false)
+    }
+    function closeMenu() { setMenuOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    window.addEventListener('popstate', closeMenu)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      window.removeEventListener('popstate', closeMenu)
+    }
+  }, [menuOpen])
   const aboutDialog = useRef<HTMLDialogElement>(null)
 
   return (
     <div className="min-h-dvh">
       <a href="#main-content" className="skip-link">Перейти к содержимому</a>
       <header className="app-header">
-        <div className={isServiceLog ? 'app-shell app-topbar' : 'app-shell app-topbar app-topbar-expanded'}>
+        <div className="app-shell app-topbar app-topbar-expanded">
           <Brand />
           <nav aria-label="Основная навигация" className="app-navigation">
-            <NavLink to="/home" className={({ isActive }) => isActive || ['/car', '/repair', '/valuation', '/scenarios'].includes(pathname) ? 'app-tab app-tab-active' : 'app-tab'}>Главная</NavLink>
-            {!isServiceLog && <NavLink to="/history" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>История расчётов</NavLink>}
-            <NavLink to="/service-records" className={({ isActive }) => isActive ? 'app-tab app-tab-service-log app-tab-active' : 'app-tab app-tab-service-log'}>Журнал обслуживания</NavLink>
+            <NavLink to="/home" className={({ isActive }) => isActive || ['/car', '/problem', '/repair', '/valuation', '/scenarios'].includes(pathname) ? 'app-tab app-tab-active' : 'app-tab'}>Главная</NavLink>
+            <NavLink to="/history" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>История<span className="hidden sm:inline">&nbsp;расчётов</span></NavLink>
+            <NavLink to="/service-records" className={({ isActive }) => isActive ? 'app-tab app-tab-service-log app-tab-active' : 'app-tab app-tab-service-log'}>Журнал<span className="hidden sm:inline">&nbsp;обслуживания</span></NavLink>
             <button type="button" onClick={() => aboutDialog.current?.showModal()} className="app-tab">О сервисе</button>
+            <NavLink to="/parts" className={({ isActive }) => isActive ? 'app-tab app-tab-active' : 'app-tab'}>Запчасти</NavLink>
           </nav>
 
           <div className="app-header-actions">
-            {pathname !== '/car' && !isServiceLog && <BackButton />}
-            <div className="relative" onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false) }}>
+            {pathname !== '/home' && <BackButton />}
+            <div ref={account} className="relative" onKeyDown={(event) => {
+              if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus() }
+            }}>
               <button
                 type="button"
+                ref={menuButton}
                 className="account-button"
                 aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
                 aria-expanded={menuOpen}
@@ -43,14 +78,18 @@ export function Layout({ user, onLogout }: { user: ApiUser | null; onLogout: () 
 
               {menuOpen && (
                 <nav id="account-navigation" aria-label="Разделы приложения" className="account-menu">
-                  {sections.map(({ path, title, icon: Icon }) => (
+                  {sections.map(({ path, title, icon: Icon }) => !isAvailable(path)
+                    ? <span key={path} aria-disabled="true" className="nav-link opacity-60" title="Сначала выполните предыдущий шаг">
+                      <Icon size={18} strokeWidth={1.6} aria-hidden="true" />{title}
+                    </span>
+                    : (
                     <NavLink key={path} to={path} onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'nav-link nav-link-active' : 'nav-link'}>
                       <Icon size={18} strokeWidth={1.6} aria-hidden="true" />{title}
                     </NavLink>
                   ))}
                   <button type="button" onClick={() => { setMenuOpen(false); aboutDialog.current?.showModal() }} className="nav-link w-full">О сервисе</button>
-                  <Link to="/" onClick={() => { setMenuOpen(false); onLogout() }} className="nav-link mt-2 border-t border-line">
-                    <LogIn size={18} aria-hidden="true" />Выйти
+                  <Link to="/" replace onClick={() => { setMenuOpen(false); onLogout() }} className="nav-link mt-2 border-t border-line">
+                    <LogOut size={18} aria-hidden="true" />Выйти
                   </Link>
                 </nav>
               )}
@@ -67,7 +106,7 @@ export function Layout({ user, onLogout }: { user: ApiUser | null; onLogout: () 
         ref={aboutDialog}
         aria-labelledby="about-title"
         className="about-dialog"
-        onClick={(event) => { if (event.target === event.currentTarget) aboutDialog.current?.close() }}
+        onClick={closeOnBackdrop}
       >
         <div className="flex items-start justify-between gap-6">
           <h2 id="about-title" className="text-xl font-bold">Об Авто-Интеллекте</h2>

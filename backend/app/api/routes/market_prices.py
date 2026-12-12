@@ -1,9 +1,11 @@
+import asyncio
 from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
@@ -26,7 +28,7 @@ def _in_reference(db: Session, brand: str, model: str) -> bool:
 
 
 @router.get("", response_model=MarketPriceResponse)
-def market_price(
+async def market_price(
     _current_user: CurrentUser,
     db: DbSession,
     brand: Annotated[str, Query(min_length=1, max_length=100)],
@@ -44,8 +46,13 @@ def market_price(
     Если данных нет — 404, поле на фронте просто остаётся пустым.
     """
     picked = None
-    if get_settings().drom_live_enabled and _in_reference(db, brand, model):
-        picked = drom_live.fetcher.find_price(brand, model, year, mileage)
+    if get_settings().drom_live_enabled and await run_in_threadpool(
+        _in_reference, db, brand, model
+    ):
+        # Не держим соединение с БД во время ожидания Дрома. Медленный сетевой запрос
+        # выполняется вне цикла событий и пула AnyIO, обслуживающего расчёты и авторизацию.
+        await run_in_threadpool(db.close)
+        picked = await asyncio.to_thread(drom_live.fetcher.find_price, brand, model, year, mileage)
     if picked is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No market price for this car"

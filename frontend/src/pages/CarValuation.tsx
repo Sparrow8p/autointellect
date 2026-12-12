@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, CarFront, ChartNoAxesCombined } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, errorMessage } from '../lib/api'
+import type { Market } from '../lib/useMarketPrice'
+import { api, canCompare, errorMessage } from '../lib/api'
 import type { ApiCar, EstimateResult, ScenariosResult } from '../lib/api'
 
 const formatMoney = (value: number) => value.toLocaleString('ru-RU')
 
-export function CarValuation({ car, problem, estimate, priceAsIs, onPriceChange, onCalculated }: {
+export function CarValuation({ market, car, problem, estimate, priceAsIs, onPriceChange, onCalculated }: {
+  market: Market
   car: ApiCar
   problem: string
   estimate: EstimateResult
@@ -36,7 +38,12 @@ export function CarValuation({ car, problem, estimate, priceAsIs, onPriceChange,
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void api<ScenariosResult>('/calculations/scenarios', { method: 'POST', body: { car_id: car.id, problem_text: problem.trim(), car_price: price }, signal: controller.signal })
-        .then((data) => { if (!controller.signal.aborted) { setPreview({ price, result: data }); setFailure(null) } })
+        .then((data) => {
+          if (controller.signal.aborted) return
+          if (!canCompare(data)) throw new Error('Ремонт не определён. Уточните описание проблемы на главной.')
+          setPreview({ price, result: data })
+          setFailure(null)
+        })
         .catch((reason) => { if (!controller.signal.aborted) setFailure({ price, message: errorMessage(reason) }) })
     }, 300)
     return () => { window.clearTimeout(timer); controller.abort() }
@@ -59,7 +66,7 @@ export function CarValuation({ car, problem, estimate, priceAsIs, onPriceChange,
       <section aria-labelledby="valuation-title">
         <p className="text-[13px] leading-4 text-muted">
           <Link to="/home" className="rounded hover:text-forest">Главная</Link> /{' '}
-          <Link to="/car" className="rounded hover:text-forest">Профиль авто</Link> /{' '}
+          <Link to="/problem" className="rounded hover:text-forest">Проблема</Link> /{' '}
           <Link to="/repair" className="rounded hover:text-forest">Результат</Link> / Оценка авто
         </p>
         <h1 id="valuation-title" tabIndex={-1} className="home-title">Рыночная оценка автомобиля</h1>
@@ -73,7 +80,7 @@ export function CarValuation({ car, problem, estimate, priceAsIs, onPriceChange,
       <div className="valuation-content">
         <form onSubmit={handleSubmit} noValidate className="valuation-form">
           <div className="valuation-form-card">
-            <p className="text-[13px] leading-4 font-semibold text-forest">ШАГ 2 ИЗ 2</p>
+            <p className="text-[13px] leading-4 font-semibold text-forest">ОЦЕНКА АВТОМОБИЛЯ</p>
             <h2 className="valuation-question"><label htmlFor="price-as-is">За сколько можно продать машину сейчас (с поломкой)?</label></h2>
             <div className="relative">
               <input
@@ -83,15 +90,33 @@ export function CarValuation({ car, problem, estimate, priceAsIs, onPriceChange,
                 inputMode="numeric"
                 required
                 value={priceAsIs}
-                onChange={(event) => onPriceChange(event.target.value)}
+                onChange={(event) => {
+                  setFailure(null)
+                  setPreview(null)
+                  setAttempt((previous) => previous + 1)
+                  onPriceChange(event.target.value)
+                }}
                 onBlur={() => { setTouched(true); if (isValid) onPriceChange(formatMoney(Number(digits))) }}
                 aria-invalid={showError}
-                aria-describedby={showError ? 'valuation-hint valuation-error' : 'valuation-hint'}
+                aria-describedby={showError ? 'market-info valuation-hint valuation-error' : 'market-info valuation-hint'}
                 className="valuation-input"
               />
               <span aria-hidden="true" className="valuation-currency">₽</span>
             </div>
-            <p id="valuation-hint" className="text-sm leading-[1.45] text-muted">Не знаете точную цену? Посмотрите похожие объявления на Авито или Авто.ру и введите среднюю сумму</p>
+            <div id="market-info" role="status" className="rounded-lg bg-sage p-4 text-sm leading-5 text-forest">
+              {market.status === 'ready' && <>
+                <p className="font-semibold">Средняя стоимость без поломки на Дром: {formatMoney(market.quote.price)} ₽</p>
+                <p className="mt-1">Медиана по объявлениям за {market.quote.year} год · {market.quote.samples} шт.
+                  {!market.quote.exact_year && ' Использован ближайший год выпуска.'}</p>
+              </>}
+              {market.status === 'loading' && 'Ищем похожие автомобили на Дром…'}
+              {market.status === 'unsupported' && 'Для этого года или пробега на Дром нет оценки.'}
+              {(market.status === 'failed' || market.status === 'missing') && <>
+                {market.status === 'missing' ? 'На Дром недостаточно данных.' : 'Не удалось получить цену с Дром.'}{' '}
+                <button type="button" className="underline" onClick={market.retry}>Обновить цену</button>
+              </>}
+            </div>
+            <p id="valuation-hint" className="text-sm leading-[1.45] text-muted">Укажите цену с учётом поломки. Для сравнения сценариев используем вашу сумму.</p>
             {showError && <p id="valuation-error" role="alert" className="text-xs leading-5 text-error">{digits ? 'Введите целую цену от 1 до 100 000 000 ₽.' : 'Укажите цену автомобиля.'}</p>}
           </div>
           <button type="submit" disabled={!result} className="valuation-continue"><ArrowRight size={20} strokeWidth={1} aria-hidden="true" />{loading ? 'Рассчитываем…' : 'Сравнить сценарии'}</button>

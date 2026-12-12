@@ -6,15 +6,21 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string | null) {
-  if (token) sessionStorage.setItem(tokenKey, token)
-  else sessionStorage.removeItem(tokenKey)
+  try {
+    if (token) sessionStorage.setItem(tokenKey, token)
+    else sessionStorage.removeItem(tokenKey)
+  } catch {
+    if (token) throw new Error('Включите хранилище сеанса в браузере для входа.')
+  }
 }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+type Options = { method?: string; body?: unknown; signal?: AbortSignal }
+
+async function request(path: string, options: Options): Promise<Response> {
   const token = getToken()
   let response: Response
   try {
@@ -41,8 +47,27 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     }
     throw new ApiError(response.status, messages[response.status] || 'Не удалось выполнить запрос. Повторите попытку.')
   }
+  return response
+}
+
+export async function serviceReport(carId: number, signal: AbortSignal) {
+  const response = await request('/service-records/report?car_id=' + carId, { signal })
+  const pdf = await response.blob()
+  if (!pdf.type.startsWith('application/pdf') || await pdf.slice(0, 5).text() !== '%PDF-') {
+    throw new Error('Вместо отчёта получен некорректный файл. Повторите попытку.')
+  }
+  return pdf
+}
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const response = await request(path, options)
   if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
+  try {
+    return await response.json() as T
+  } catch (error) {
+    if (options.signal?.aborted) throw error
+    throw new Error('Сервер вернул некорректный ответ. Повторите попытку.', { cause: error })
+  }
 }
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось выполнить запрос.'
@@ -54,10 +79,15 @@ export type EstimateResult = {
   recognized: boolean
   min_price: number
   max_price: number
-  works: { id: number; name: string; min_price: number; max_price: number }[]
+  works: { id: number; name: string; category: string; min_price: number; max_price: number }[]
 }
+export function canCompare(estimate: Pick<EstimateResult, 'recognized' | 'works'>) {
+  return estimate.recognized && estimate.works.some((work) => work.category !== 'Диагностика')
+}
+
 export type ScenariosResult = {
   recognized: boolean
+  works: EstimateResult['works']
   repair: { min_price: number; max_price: number; repair_cost: number }
   scenarios: {
     sell_as_is: { value: number; recommended: boolean }

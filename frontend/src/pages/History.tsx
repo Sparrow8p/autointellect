@@ -1,5 +1,6 @@
+import { closeOnBackdrop } from '../lib/dialog'
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardList, Plus, Search, Trash2, X } from 'lucide-react'
+import { ClipboardList, Plus, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, errorMessage } from '../lib/api'
 import type { HistoryItem } from '../lib/api'
@@ -11,7 +12,9 @@ const compactDateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', 
 const timeFormatter = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
 
 function itemDetails(item: HistoryItem) {
-  const date = new Date(item.created_at)
+  // SQLite отдаёт время UTC без суффикса, PostgreSQL — с часовым поясом.
+  const timestamp = item.created_at
+  const date = new Date(/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(timestamp) ? timestamp + 'Z' : timestamp)
   const validDate = !Number.isNaN(date.getTime())
   return {
     carLabel: [item.car.brand, item.car.model, item.car.year].join(' '),
@@ -145,7 +148,6 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
                     <td data-label="Действия">
                       <div className="history-row-actions">
                         <button type="button" onClick={() => setSelected(item)} aria-label={'Открыть расчёт: ' + item.carLabel + ', ' + item.date} className="history-open">Открыть</button>
-                        <button type="button" disabled aria-label="Удалить расчёт" className="history-delete disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"><Trash2 size={19} strokeWidth={1} aria-hidden="true" /></button>
                       </div>
                     </td>
                   </tr>
@@ -177,7 +179,7 @@ export function History({ onStartNew }: { onStartNew: () => void }) {
         aria-labelledby="history-details-title"
         className="history-dialog"
         onClose={() => setSelected(null)}
-        onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}
+        onClick={closeOnBackdrop}
       >
         {selected && selectedDetails && <>
           <div className="flex items-start justify-between gap-4">

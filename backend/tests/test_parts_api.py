@@ -298,3 +298,11 @@ def test_import_saves_rows(tmp_path, session_factory, monkeypatch):
         2500,
         "Москва",
     )
+
+
+def test_offer_regions_require_login_and_return_distinct_locations(client, auth_headers, parts):
+    assert client.get(URL + "/regions").status_code == 401
+    assert client.get(URL + "/regions", headers=auth_headers).json() == [
+        "Москва",
+        "Свердловская область",
+    ]

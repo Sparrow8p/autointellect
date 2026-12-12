@@ -1,7 +1,13 @@
 import { emptyCarProfile } from '../types/carProfile'
+import type { ApiCar } from './api'
 import type { CarProfileDraft } from '../types/carProfile'
 
-const storageKey = 'autointellect.car-profile.v1'
+const storageKey = (userId: number) => 'autointellect.car-profile.v2.' + userId
+
+export function matchesProfile(car: ApiCar, draft: CarProfileDraft) {
+  return car.brand === draft.brand && car.model === draft.model && car.year === Number(draft.year) &&
+    car.region === draft.region && car.mileage === Number(draft.mileage.replace(/\s/g, ''))
+}
 
 function parseCarProfile(value: unknown): CarProfileDraft | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
@@ -24,9 +30,9 @@ function parseCarProfile(value: unknown): CarProfileDraft | null {
   return { brand, model, year, mileage, region, saveToProfile: draft.saveToProfile }
 }
 
-export function loadSavedCarProfile(): CarProfileDraft {
+export function loadSavedCarProfile(userId: number): CarProfileDraft {
   try {
-    const stored = localStorage.getItem(storageKey)
+    const stored = localStorage.getItem(storageKey(userId))
     if (!stored) return { ...emptyCarProfile }
     const draft = parseCarProfile(JSON.parse(stored))
     return draft?.saveToProfile ? draft : { ...emptyCarProfile }
@@ -35,20 +41,20 @@ export function loadSavedCarProfile(): CarProfileDraft {
   }
 }
 
-export function saveCarProfile(draft: CarProfileDraft): void {
+export function saveCarProfile(userId: number, draft: CarProfileDraft): void {
   if (!draft.saveToProfile) {
     let stored: string | null
     try {
-      stored = localStorage.getItem(storageKey)
+      stored = localStorage.getItem(storageKey(userId))
     } catch {
       return
     }
     if (stored === null) return
-    localStorage.removeItem(storageKey)
+    localStorage.removeItem(storageKey(userId))
     return
   }
 
   const parsed = parseCarProfile(draft)
   if (!parsed) throw new Error('Проверьте данные автомобиля перед сохранением.')
-  localStorage.setItem(storageKey, JSON.stringify(parsed))
+  localStorage.setItem(storageKey(userId), JSON.stringify(parsed))
 }

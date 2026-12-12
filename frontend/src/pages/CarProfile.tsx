@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CarFront, Check, ChevronDown, Gauge, MapPin } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, ApiError, errorMessage } from '../lib/api'
-import type { ApiCar, EstimateResult, ReferenceItem } from '../lib/api'
-import { saveCarProfile } from '../lib/carProfileStorage'
+import { api, errorMessage } from '../lib/api'
+import type { ApiCar, ReferenceItem } from '../lib/api'
+import { matchesProfile, saveCarProfile } from '../lib/carProfileStorage'
 import type { CarProfileDraft } from '../types/carProfile'
 
 type FieldName = Exclude<keyof CarProfileDraft, 'saveToProfile'>
@@ -35,17 +35,17 @@ function formatMileage(value: string) {
 }
 
 const explanations = [
-  { icon: CarFront, title: 'Марка и модель', text: 'Нужны для подбора нормо-часов и совместимости запчастей.' },
-  { icon: Gauge, title: 'Год и пробег', text: 'Влияют на износ и амортизацию автомобиля.' },
+  { icon: CarFront, title: 'Марка и модель', text: 'Помогают отличать автомобили в истории расчётов и журнале обслуживания.' },
+  { icon: Gauge, title: 'Год и пробег', text: 'Сохраняются в профиле. Смета зависит от описания проблемы и региона.' },
   { icon: MapPin, title: 'Регион', text: 'Определяет стоимость работ: в Москве и Санкт-Петербурге цены выше.' },
 ]
 
-export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
-  draft: CarProfileDraft
-  onDraftChange: (draft: CarProfileDraft) => void
-  problem: string
-  onCalculated: (car: ApiCar, estimate: EstimateResult) => void
+export function CarProfile({ userId, initialDraft, onSaved }: {
+  userId: number
+  initialDraft: CarProfileDraft
+  onSaved: (draft: CarProfileDraft, car: ApiCar, calculate: boolean) => void
 }) {
+  const [draft, setDraft] = useState(initialDraft)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const fromServiceRecords = searchParams.get('from') === 'service-records'
@@ -57,18 +57,12 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
   const [catalog, setCatalog] = useState<Catalog>({ brands: [], regions: [], attempt: -1, error: '' })
   const [modelCatalog, setModelCatalog] = useState<ModelCatalog>({ items: [], brand: '', attempt: -1, error: '' })
   const submitController = useRef<AbortController | null>(null)
-  const createdCar = useRef<{ key: string; car: ApiCar } | null>(null)
   const catalogLoading = catalog.attempt !== catalogAttempt
   const catalogError = catalogLoading ? '' : catalog.error
   const modelsLoading = Boolean(draft.brand) && (modelCatalog.brand !== draft.brand || modelCatalog.attempt !== modelAttempt)
   const models = modelCatalog.brand === draft.brand && !modelsLoading ? modelCatalog.items : []
   const modelsError = draft.brand && !modelsLoading ? modelCatalog.error : ''
-  const problemText = problem.trim()
-  const validProblem = problemText.length >= 2 && problemText.length <= 2000
   const busy = submitting || catalogLoading || modelsLoading || Boolean(catalogError) || Boolean(modelsError)
-  const saveLabel = fromServiceRecords ? 'Сохранить автомобиль' : 'Сохранить и продолжить'
-  const submittingLabel = fromServiceRecords ? 'Сохраняем…' : 'Рассчитываем…'
-
   useEffect(() => {
     const controller = new AbortController()
     Promise.all([
@@ -104,19 +98,16 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
   useEffect(() => () => submitController.current?.abort(), [])
 
   function updateField(field: FieldName, value: string) {
-    onDraftChange({ ...draft, [field]: value, ...(field === 'brand' ? { model: '' } : {}) })
+    setDraft({ ...draft, [field]: value, ...(field === 'brand' ? { model: '' } : {}) })
     setErrors((previous) => ({ ...previous, [field]: undefined, ...(field === 'brand' ? { model: undefined } : {}) }))
     setRequestError('')
-  }
-
-  function goBack() {
-    if (typeof window.history.state?.idx === 'number' && window.history.state.idx > 0) void navigate(-1)
-    else void navigate('/home', { replace: true })
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || submitController.current) return
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+    const calculate = !fromServiceRecords && action === 'calculate'
     const nextErrors = validateCar(draft, catalog, models)
     setErrors(nextErrors)
     const firstError = fieldOrder.find((field) => nextErrors[field])
@@ -124,47 +115,35 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
       document.getElementById('car-' + firstError)?.focus()
       return
     }
-    if (!fromServiceRecords && !validProblem) return
 
     setRequestError('')
     const normalized = { ...draft, mileage: draft.mileage.replace(/\s/g, ''), region: draft.region.trim() }
-    try {
-      saveCarProfile(normalized)
-    } catch {
-      setRequestError(draft.saveToProfile
-        ? 'Не удалось запомнить данные в браузере. Разрешите локальное хранилище или снимите флажок.'
-        : 'Не удалось удалить ранее сохранённый автомобиль. Разрешите изменение локального хранилища и повторите попытку.')
-      return
-    }
 
     const payload = { brand: normalized.brand, model: normalized.model, year: Number(normalized.year), mileage: Number(normalized.mileage), region: normalized.region }
-    const key = JSON.stringify(payload)
     const controller = new AbortController()
     submitController.current = controller
     setSubmitting(true)
     try {
-      let serverCar = createdCar.current?.key === key ? createdCar.current.car : null
-      if (!serverCar) {
-        serverCar = await api<ApiCar>('/cars', { method: 'POST', body: payload, signal: controller.signal })
-        if (controller.signal.aborted) return
-        createdCar.current = { key, car: serverCar }
-      }
-      const savedDraft = { ...normalized, mileage: formatMileage(normalized.mileage) }
-      if (fromServiceRecords) {
-        onDraftChange(savedDraft)
-        void navigate('/service-records', { replace: true })
+      // Повторная оценка того же авто не должна создавать отдельный журнал обслуживания.
+      const cars = await api<ApiCar[]>('/cars', { signal: controller.signal })
+      if (controller.signal.aborted) return
+      const existing = cars.find((car) => matchesProfile(car, normalized))
+      const serverCar = existing ?? await api<ApiCar>('/cars?reuse_existing=true', { method: 'POST', body: payload, signal: controller.signal })
+      if (controller.signal.aborted) return
+      try {
+        saveCarProfile(userId, normalized)
+      } catch {
+        setRequestError(draft.saveToProfile
+          ? 'Автомобиль сохранён на сервере. Чтобы продолжить, разрешите хранение данных в браузере или снимите флажок.'
+          : 'Не удалось удалить ранее сохранённый автомобиль из браузера. Разрешите изменение локального хранилища.')
         return
       }
-      const estimate = await api<EstimateResult>('/calculations/estimate', {
-        method: 'POST', body: { car_id: serverCar.id, problem_text: problemText }, signal: controller.signal,
-      })
-      if (controller.signal.aborted) return
-      onDraftChange(savedDraft)
-      onCalculated(serverCar, estimate)
-      void navigate('/repair')
+      const savedDraft = { ...normalized, mileage: formatMileage(normalized.mileage) }
+      onSaved(savedDraft, serverCar, calculate)
+      if (calculate) void navigate('/problem')
+      else void navigate(fromServiceRecords ? '/service-records' : '/home', { replace: true })
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (error instanceof ApiError && error.status === 404) createdCar.current = null
         setRequestError(errorMessage(error))
       }
     } finally {
@@ -186,7 +165,7 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
 
       <div className="car-content">
         <form onSubmit={handleSubmit} noValidate className="car-form" aria-busy={submitting}>
-          {!fromServiceRecords && <div role="progressbar" aria-label="Прогресс оценки" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} aria-valuetext="Данные автомобиля: второй этап оценки" className="car-progress"><span /></div>}
+          {!fromServiceRecords && <div role="progressbar" aria-label="Прогресс оценки" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} aria-valuetext="Шаг 1. Данные автомобиля" className="car-progress"><span /></div>}
           {catalogLoading && <p role="status" className="text-sm text-muted">Загружаем марки и регионы…</p>}
           {catalogError && <div role="alert" className="car-submit-error">{catalogError} <button type="button" disabled={submitting} onClick={() => setCatalogAttempt((attempt) => attempt + 1)} className="rounded underline">Повторить загрузку</button></div>}
 
@@ -251,21 +230,24 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
             </div>
 
             <label className="car-save-label" htmlFor="car-save">
-              <span className="relative flex shrink-0"><input type="checkbox" id="car-save" disabled={submitting} checked={draft.saveToProfile} onChange={(event) => { onDraftChange({ ...draft, saveToProfile: event.target.checked }); setRequestError('') }} aria-describedby="car-storage-note" className="car-checkbox" />{draft.saveToProfile && <Check size={14} strokeWidth={1} className="pointer-events-none absolute top-[3px] left-[3px] text-white" aria-hidden="true" />}</span>
+              <span className="relative flex shrink-0"><input type="checkbox" id="car-save" disabled={submitting} checked={draft.saveToProfile} onChange={(event) => { setDraft({ ...draft, saveToProfile: event.target.checked }); setRequestError('') }} aria-describedby="car-storage-note" className="car-checkbox" />{draft.saveToProfile && <Check size={14} strokeWidth={1} className="pointer-events-none absolute top-[3px] left-[3px] text-white" aria-hidden="true" />}</span>
               Запомнить автомобиль в этом браузере
             </label>
           </div>
 
-          {!fromServiceRecords && !validProblem && <p className="car-submit-error">Для расчёта нужно описание проблемы от 2 до 2000 символов. <Link to="/home" className="rounded underline">Укажите проблему на главной.</Link></p>}
+
           {Object.values(errors).some(Boolean) && <p role="alert" className="car-submit-error">Проверьте отмеченные поля.</p>}
           {requestError && <p role="alert" className="car-submit-error">{requestError}</p>}
-          <div className="car-actions">
-            {fromServiceRecords
-              ? <Link to="/service-records" replace className="car-back">Назад</Link>
-              : <button type="button" onClick={goBack} className="car-back">Назад</button>}
-            <button type="submit" disabled={busy} className="car-continue disabled:cursor-not-allowed disabled:opacity-50">{submitting ? submittingLabel : saveLabel}</button>
+          <div className="flex flex-wrap gap-3">
+            {!fromServiceRecords && <button type="submit" value="calculate" disabled={busy} className="car-continue disabled:opacity-50">
+              {submitting ? 'Сохраняем…' : 'Сохранить и описать проблему'}
+            </button>}
+            <button type="submit" value="save" disabled={busy} className="repair-action repair-action-secondary max-sm:w-full disabled:opacity-50">
+              {submitting ? 'Сохраняем…' : 'Сохранить автомобиль'}
+            </button>
+            {fromServiceRecords && <Link to="/service-records" replace className="car-back">Назад</Link>}
           </div>
-          <p id="car-storage-note" className="car-prototype-note">Запомните автомобиль, чтобы не вводить его данные заново в этом браузере.</p>
+          <p id="car-storage-note" className="car-prototype-note">Для сохранения автомобиля описание поломки не требуется. Вы сможете выбрать машину в разделе «Мои автомобили».</p>
         </form>
 
         {!fromServiceRecords && <aside className="car-help">
@@ -273,7 +255,7 @@ export function CarProfile({ draft, onDraftChange, problem, onCalculated }: {
             <h2 id="car-help-title">Зачем мы это спрашиваем?</h2>
             {explanations.map(({ icon: Icon, title, text }) => <div key={title} className="car-explanation"><Icon size={20} strokeWidth={1} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></div>)}
           </section>
-          <p className="car-mileage-tip">Не знаете точный пробег? Укажите примерный — это не сильно повлияет на диапазон цены</p>
+          <p className="car-mileage-tip">Если точный пробег неизвестен, укажите примерный в километрах.</p>
         </aside>}
       </div>
     </>

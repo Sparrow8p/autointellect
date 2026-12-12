@@ -2,9 +2,13 @@ import { expect, test } from '@playwright/test'
 
 test('saving a calculation blocks duplicate requests and allows retry after failure', async ({ page }) => {
   const car = { id: 11, brand: 'Hyundai', model: 'Solaris', year: 2018, mileage: 85000, region: 'Moscow' }
-  const estimate = { recognized: true, min_price: 13900, max_price: 18500, works: [] }
+  const estimate = {
+    recognized: true, min_price: 13900, max_price: 18500,
+    works: [{ id: 5, name: 'Замена стойки', category: 'Подвеска', min_price: 13900, max_price: 18500 }],
+  }
   const comparison = {
     recognized: true,
+    works: estimate.works,
     repair: { ...estimate, repair_cost: 16200 },
     scenarios: {
       sell_as_is: { value: 580000, recommended: false },
@@ -25,10 +29,10 @@ test('saving a calculation blocks duplicate requests and allows retry after fail
     '/api/reference/brands': [{ id: 1, name: 'Hyundai' }],
     '/api/reference/models': [{ id: 1, name: 'Solaris', brand: 'Hyundai' }],
     '/api/reference/regions': [{ id: 1, name: 'Moscow' }],
-    '/api/cars': car,
     '/api/calculations/estimate': estimate,
     '/api/calculations/scenarios': comparison,
     '/api/history': [saved],
+    '/api/market-prices': { price: 600000, samples: 8, year: 2018, exact_year: true },
   }
   let saveCalls = 0
   const saveBodies: unknown[] = []
@@ -37,6 +41,10 @@ test('saving a calculation blocks duplicate requests and allows retry after fail
 
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/cars') {
+      await route.fulfill({ json: route.request().method() === 'GET' ? [] : car })
+      return
+    }
     if (path === '/api/history/save') {
       saveCalls += 1
       saveBodies.push(route.request().postDataJSON())
@@ -56,14 +64,14 @@ test('saving a calculation blocks duplicate requests and allows retry after fail
     await page.locator('#identifier').fill('review@example.com')
     await page.locator('#password').fill('test-password')
     await page.locator('.login-continue').click()
-    await page.locator('#problem').fill('Steering noise')
-    await page.locator('.home-calculate').click()
     await page.locator('#car-brand').selectOption('Hyundai')
     await page.locator('#car-model').selectOption('Solaris')
     await page.locator('#car-year').selectOption('2018')
     await page.locator('#car-mileage').fill('85000')
     await page.locator('#car-region').selectOption('Moscow')
     await page.locator('.car-continue').click()
+    await page.locator('#problem').fill('Steering noise')
+    await page.locator('.home-calculate').click()
     await page.locator('a[href="/valuation"]').first().click()
     await page.locator('#price-as-is').fill('580000')
     await expect(page.locator('.valuation-continue')).toBeEnabled()

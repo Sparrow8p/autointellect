@@ -93,3 +93,14 @@ test('a history 401 clears the session and keeps private history behind login', 
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('button', { name: /^Открыть расчёт:/ })).toHaveCount(0)
 })
+
+test('UTC timestamps with and without a zone produce the same local date', async ({ page }) => {
+  await openHistory(page, (route) => route.fulfill({ json: [
+    { ...saved, created_at: '2026-10-12T23:40:00Z' },
+    { ...saved, id: 2, created_at: '2026-10-12T23:40:00' },
+  ] }))
+  const rows = page.locator('.history-row')
+  await expect(rows).toHaveCount(2)
+  const details = await rows.locator('td:first-child').allTextContents()
+  expect(details[1]).toBe(details[0])
+})

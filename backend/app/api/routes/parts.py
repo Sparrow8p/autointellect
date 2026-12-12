@@ -15,6 +15,13 @@ def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail)
 
 
+@router.get("/regions", response_model=list[str])
+def part_regions(_current_user: CurrentUser, db: DbSession) -> list[str]:
+    """Значения фильтра из предложений: магазины указывают и города, и регионы."""
+    query = select(Part.region).where(Part.region.is_not(None)).distinct().order_by(Part.region)
+    return [region for region in db.scalars(query) if region]
+
+
 @router.get("", response_model=PartSearchResponse)
 def search_parts(
     _current_user: CurrentUser,

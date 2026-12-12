@@ -33,7 +33,7 @@ export function Scenarios({ car, problem, result, onStartNew }: {
     setError('')
     try {
       await api<HistoryItem>('/history/save', { method: 'POST', body: { car_id: car.id, problem_text: problem.trim(), car_price: priceNow }, signal: controller.signal })
-      if (!controller.signal.aborted) void navigate('/history')
+      if (!controller.signal.aborted) void navigate('/history', { replace: true })
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorMessage(reason))
     } finally {
@@ -53,7 +53,7 @@ export function Scenarios({ car, problem, result, onStartNew }: {
       <section aria-labelledby="scenarios-title">
         <p className="text-[13px] leading-4 text-muted">
           <Link to="/home" className="rounded hover:text-forest">Главная</Link> /{' '}
-          <Link to="/car" className="rounded hover:text-forest">Профиль авто</Link> /{' '}
+          <Link to="/problem" className="rounded hover:text-forest">Проблема</Link> /{' '}
           <Link to="/repair" className="rounded hover:text-forest">Результат</Link> / Сравнение сценариев
         </p>
         <h1 id="scenarios-title" tabIndex={-1} className="home-title">Что выгоднее: чинить или продавать?</h1>

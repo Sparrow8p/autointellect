@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUser, DbSession, get_user_car
 from app.core.config import get_settings
@@ -43,10 +44,16 @@ def _works(lines: list[WorkLine]) -> list[EstimateWork]:
 
 
 @router.post("/estimate", response_model=EstimateResponse)
-def estimate(
+async def estimate(
     payload: EstimateRequest, current_user: CurrentUser, db: DbSession
 ) -> EstimateResponse:
     """Диапазон стоимости ремонта по описанию проблемы. Ничего не сохраняет."""
+    return await run_in_threadpool(_estimate, payload, current_user, db)
+
+
+def _estimate(
+    payload: EstimateRequest, current_user: CurrentUser, db: DbSession
+) -> EstimateResponse:
     car = get_user_car(db, current_user, payload.car_id)
     result = estimate_repair(
         db,

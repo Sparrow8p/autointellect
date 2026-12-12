@@ -1,27 +1,84 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, errorMessage } from '../lib/api'
+import type { ApiCar, EstimateResult } from '../lib/api'
 import type { FormEvent } from 'react'
-import { ArrowRight, Plus, ShieldCheck } from 'lucide-react'
+import { ArrowRight, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
-const suggestions = ['Стук в подвеске', 'Не заводится', 'После ДТП', 'Горит Check Engine', 'Замена масла']
+const suggestions = ['Стук в подвеске', 'Не заводится', 'Повреждён передний бампер', 'Горит Check Engine', 'Замена масла']
 const steps = [
-  'Опишите проблему и укажите авто',
+  'Выберите автомобиль и опишите проблему',
   'Получите честный диапазон цен',
   'Сравните сценарии и примите решение',
 ]
 
-export function Home({ problem, onProblemChange }: { problem: string; onProblemChange: (value: string) => void }) {
-  const navigate = useNavigate()
-  const canContinue = problem.trim().length >= 2
+function requestEstimate(carId: number, text: string) {
+  const controller = new AbortController()
+  const promise = api<EstimateResult>('/calculations/estimate', {
+    method: 'POST', body: { car_id: carId, problem_text: text }, signal: controller.signal,
+  })
+  return { text, controller, promise }
+}
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+export function Problem({ car, problem, onProblemChange, onCalculated }: {
+  car: ApiCar
+  problem: string
+  onProblemChange: (value: string) => void
+  onCalculated: (estimate: EstimateResult) => void
+}) {
+  const navigate = useNavigate()
+  const text = problem.trim()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<ReturnType<typeof requestEstimate> | null>(null)
+  const submitting = useRef(false)
+  const canContinue = text.length >= 2 && !pending
+
+  useEffect(() => {
+    if (text.length < 2) return
+    const timer = window.setTimeout(() => {
+      if (request.current || submitting.current) return
+      const next = requestEstimate(car.id, text)
+      request.current = next
+      void next.promise.catch(() => {
+        if (request.current === next) request.current = null
+      })
+    }, 450)
+    return () => {
+      window.clearTimeout(timer)
+      request.current?.controller.abort()
+      request.current = null
+    }
+  }, [text, car.id])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (canContinue) void navigate('/car')
+    if (!canContinue || submitting.current) return
+    submitting.current = true
+    setPending(true)
+    setError('')
+    const current = request.current?.text === text ? request.current : requestEstimate(car.id, text)
+    request.current = current
+    try {
+      const result = await current.promise
+      if (current.controller.signal.aborted) return
+      onCalculated(result)
+      void navigate('/repair')
+    } catch (reason) {
+      if (!current.controller.signal.aborted) {
+        request.current = null
+        setError(errorMessage(reason))
+      }
+    } finally {
+      submitting.current = false
+      if (!current.controller.signal.aborted) setPending(false)
+    }
   }
 
   return (
     <>
       <section aria-labelledby="home-title">
-        <p className="text-[13px] leading-4 text-muted">Ваше решение начинается с ясности</p>
+        <p className="text-[13px] leading-4 text-muted">Шаг 2 · {car.brand} {car.model}, {car.year} · <Link to="/home" className="underline">Сменить автомобиль</Link></p>
         <h1 id="home-title" tabIndex={-1} className="home-title">Что случилось с машиной?</h1>
       </section>
 
@@ -34,7 +91,8 @@ export function Home({ problem, onProblemChange }: { problem: string; onProblemC
               id="problem"
               name="problem"
               value={problem}
-              onChange={(event) => onProblemChange(event.target.value)}
+              disabled={pending}
+              onChange={(event) => { setError(''); onProblemChange(event.target.value) }}
               maxLength={1000}
               rows={6}
               placeholder="Опишите проблему своими словами. Например: стучит спереди на кочках при повороте руля или горит Check Engine"
@@ -50,8 +108,9 @@ export function Home({ problem, onProblemChange }: { problem: string; onProblemC
               <button
                 type="button"
                 key={suggestion}
+                disabled={pending}
                 aria-pressed={problem === suggestion}
-                onClick={() => onProblemChange(problem === suggestion ? '' : suggestion)}
+                onClick={() => { setError(''); onProblemChange(problem === suggestion ? '' : suggestion) }}
                 className={problem === suggestion ? 'problem-tag problem-tag-active' : 'problem-tag'}
               >
                 {suggestion}
@@ -59,8 +118,9 @@ export function Home({ problem, onProblemChange }: { problem: string; onProblemC
             ))}
           </div>
 
+          {error && <p role="alert" className="mt-4 text-sm text-error">{error}</p>}
           <button type="submit" disabled={!canContinue} className="home-calculate">
-            <ArrowRight size={20} strokeWidth={1} aria-hidden="true" />Рассчитать стоимость
+            <ArrowRight size={20} strokeWidth={1} aria-hidden="true" />{pending ? 'Рассчитываем…' : 'Рассчитать стоимость'}
           </button>
           <p className="home-disclaimer">
             <ShieldCheck size={16} strokeWidth={1} aria-hidden="true" />
@@ -71,7 +131,9 @@ export function Home({ problem, onProblemChange }: { problem: string; onProblemC
         <aside className="home-aside">
           <section className="home-car-card" aria-labelledby="your-car-title">
             <h2 id="your-car-title" className="text-xl leading-6 font-semibold">Ваш автомобиль</h2>
-            <Link to="/car" className="home-add-car"><Plus size={22} strokeWidth={1} aria-hidden="true" />Добавить автомобиль</Link>
+            <p className="mt-3 font-semibold">{car.brand} {car.model}, {car.year}</p>
+            <p className="mt-1 text-sm text-muted">{car.mileage.toLocaleString('ru-RU')} км · {car.region}</p>
+            <Link to="/home" className="mt-4 inline-block text-sm text-forest underline">Выбрать другой автомобиль</Link>
           </section>
 
           <section className="home-how" aria-labelledby="how-title">

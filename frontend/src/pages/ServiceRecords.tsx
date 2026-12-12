@@ -1,3 +1,7 @@
+import { ReportActions } from '../components/ReportActions'
+import { matchesProfile } from '../lib/carProfileStorage'
+import type { CarProfileDraft } from '../types/carProfile'
+import { closeOnBackdrop } from '../lib/dialog'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ChevronDown, ClipboardList, Plus, Search, Trash2, X } from 'lucide-react'
@@ -33,12 +37,14 @@ function todayAsDateInput() {
 
 type DialogState = { action: 'add' } | { action: 'view' | 'delete'; record: ServiceRecord; label: string }
 
-export function ServiceRecords({ preferredCarId }: { preferredCarId?: number }) {
+export function ServiceRecords({ preferredCarId, draft }: { preferredCarId?: number; draft: CarProfileDraft }) {
   const [cars, setCars] = useState<ApiCar[] | null>(null)
   const [carsError, setCarsError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [selectedCarId, setSelectedCarId] = useState<number>()
-  const selectedCar = cars?.find(({ id }) => id === (selectedCarId ?? preferredCarId)) ?? cars?.at(-1)
+  const selectedCar = cars?.find(({ id }) => id === (selectedCarId ?? preferredCarId))
+    ?? cars?.find((car) => matchesProfile(car, draft))
+    ?? cars?.at(-1)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,6 +75,7 @@ export function ServiceRecords({ preferredCarId }: { preferredCarId?: number }) 
         </div>
       </div>}
 
+      {selectedCar && cars?.length === 1 && <p className="text-sm text-forest">{selectedCar.brand} {selectedCar.model}, {selectedCar.year} · {selectedCar.region}</p>}
       <ServiceLog
         key={selectedCar?.id ?? 'no-car'}
         carId={selectedCar?.id}
@@ -179,7 +186,7 @@ function ServiceLog({ carId, carsPending, carsError, onRetryCars }: {
   function addButton(first = false) {
     const label = first ? 'Добавить первую запись' : <><Plus size={16} strokeWidth={2} aria-hidden="true" />Добавить запись</>
     const className = `repair-action repair-action-primary ${first ? 'service-log-empty-add' : 'service-log-add'}`
-    if (hasNoCar && !pending && !problem) return <Link to="/car?from=service-records" className={className}>{label}</Link>
+    if (hasNoCar && !pending && !problem) return <Link to="/car?from=service-records" className={className}>Добавить автомобиль</Link>
     return <button type="button" disabled={pending || !!problem} className={`${className} disabled:opacity-50`} onClick={() => openDialog({ action: 'add' })}>{label}</button>
   }
 
@@ -193,6 +200,7 @@ function ServiceLog({ carId, carsPending, carsError, onRetryCars }: {
 
   return (
     <>
+      {carId !== undefined && <ReportActions key={carId} carId={carId} empty={records?.length === 0} />}
       <div className="service-log-toolbar">
         <div className="service-log-search">
           <Search size={20} strokeWidth={1} aria-hidden="true" />
@@ -212,7 +220,7 @@ function ServiceLog({ carId, carsPending, carsError, onRetryCars }: {
         <section className="service-log-empty" aria-labelledby="service-log-empty-title">
           <span className="service-log-empty-icon" aria-hidden="true"><ClipboardList size={64} strokeWidth={1} absoluteStrokeWidth /></span>
           <h2 id="service-log-empty-title">Журнал обслуживания пуст</h2>
-          <p>Добавьте первую запись, чтобы отслеживать историю работ по автомобилю</p>
+          <p>{hasNoCar ? 'Сначала добавьте автомобиль, чтобы вести журнал работ.' : 'Добавьте первую запись, чтобы отслеживать историю работ по автомобилю.'}</p>
           {addButton(true)}
         </section>
       )}
@@ -247,10 +255,10 @@ function ServiceLog({ carId, carsPending, carsError, onRetryCars }: {
       <dialog
         ref={dialog}
         aria-labelledby="service-log-dialog-title"
-        className="history-dialog max-h-[calc(100dvh-32px)] overflow-y-auto"
+        className="history-dialog"
         onClose={() => setActiveDialog(null)}
         onCancel={(event) => { if (mutation.current) event.preventDefault() }}
-        onClick={(event) => { if (!mutation.current && event.target === event.currentTarget) dialog.current?.close() }}
+        onClick={saving ? undefined : closeOnBackdrop}
       >
         {activeDialog && <>
           <div className="flex items-start justify-between gap-4">
